@@ -58,8 +58,10 @@ const HERO_LOOKS = [
 
 const CATALOG_TABS = [
   { id: 'all', label: 'Tout' },
+  { id: 'droits', label: 'Coupes Droites (Non Croisés)' },
   { id: 'croises', label: 'Croisés' },
-  { id: 'deux-trois-pieces', label: '2 & 3 Pièces' },
+  { id: 'buste', label: 'Sur Buste Tailleur' },
+  { id: 'col-mao-ceremonie', label: 'Col Mao' },
   { id: 'smokings-gala', label: 'Smokings' },
   { id: 'safari-sahelien', label: 'Safari' },
   { id: 'manteaux-accessoires', label: 'Manteaux & Coffrets' },
@@ -95,6 +97,8 @@ export function HomeShowcase({ products }: { products: Product[] }) {
 
   const filteredProducts = liveProducts.filter((p) => {
     if (activeTab === 'all') return true
+    if (activeTab === 'droits') return p.collectionTag === 'deux-trois-pieces'
+    if (activeTab === 'buste') return p.presentation === 'buste'
     if (activeTab === 'manteaux-accessoires') {
       return p.collectionTag === 'manteaux-blazers' || p.collectionTag === 'chemises-accessoires'
     }
@@ -295,7 +299,7 @@ export function HomeShowcase({ products }: { products: Product[] }) {
             <h2>Pièces Signatures</h2>
           </div>
           <Link className="text-link" href="/collections/costumes">
-            Tout voir ({products.length}) ↗
+            Tout voir ({liveProducts.length}) ↗
           </Link>
         </div>
 

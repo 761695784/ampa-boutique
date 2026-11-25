@@ -162,7 +162,112 @@ async function runFreeIdmVton(params: {
   return null
 }
 
+// ---------------------------------------------------------------------------
+// Garde-fous : cette route est publique et consomme des quotas payants.
+// ---------------------------------------------------------------------------
+
+/** Taille maximale d'une photo envoyée (en octets, après décodage). */
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024
+/** Essais autorisés par adresse IP et par fenêtre de temps. */
+const RATE_LIMIT = Number(process.env.TRYON_RATE_LIMIT || 5)
+const RATE_WINDOW_MS = 60 * 60 * 1000
+/** Plafond global d'essais par jour, toutes adresses confondues. */
+const DAILY_CAP = Number(process.env.TRYON_DAILY_CAP || 150)
+
+const hits = new Map<string, number[]>()
+let dailyCount = 0
+let dailyResetAt = Date.now() + 24 * 60 * 60 * 1000
+
+function clientIp(req: Request) {
+  const forwarded = req.headers.get('x-forwarded-for')
+  return forwarded?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'inconnu'
+}
+
+function consumeQuota(ip: string): 'ok' | 'ip' | 'daily' {
+  const now = Date.now()
+  if (now > dailyResetAt) {
+    dailyCount = 0
+    dailyResetAt = now + 24 * 60 * 60 * 1000
+    hits.clear()
+  }
+  if (dailyCount >= DAILY_CAP) return 'daily'
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS)
+  if (recent.length >= RATE_LIMIT) {
+    hits.set(ip, recent)
+    return 'ip'
+  }
+  recent.push(now)
+  hits.set(ip, recent)
+  dailyCount += 1
+  return 'ok'
+}
+
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp'])
+const PUBLIC_DIR = path.join(process.cwd(), 'public')
+
+/** Origines autorisées pour les photos produit (le back-office Laravel qui les sert). */
+function allowedMediaOrigins() {
+  return [process.env.AMPA_API_URL, process.env.AMPA_MEDIA_URL]
+    .filter((v): v is string => !!v)
+    .map((v) => {
+      try {
+        return new URL(v).origin
+      } catch {
+        return null
+      }
+    })
+    .filter((v): v is string => !!v)
+}
+
+function mimeFromBuffer(buffer: Buffer) {
+  if (buffer[0] === 0x89 && buffer[1] === 0x50) return 'image/png'
+  if (buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP') return 'image/webp'
+  if (buffer[0] === 0xff && buffer[1] === 0xd8) return 'image/jpeg'
+  return null
+}
+
+/**
+ * Charge la photo du vêtement de référence, uniquement depuis :
+ *  - le dossier public/ du site (chemin relatif, sans remonter d'un dossier),
+ *  - ou le serveur de médias du back-office (AMPA_API_URL / AMPA_MEDIA_URL).
+ */
+async function loadSuitImage(ref: string): Promise<{ buffer: Buffer; mime: string } | null> {
+  if (/^https?:\/\//i.test(ref)) {
+    const url = new URL(ref)
+    if (!allowedMediaOrigins().includes(url.origin)) return null
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    if (!res.ok) return null
+    const buffer = Buffer.from(await res.arrayBuffer())
+    if (buffer.length > MAX_IMAGE_BYTES) return null
+    const mime = mimeFromBuffer(buffer)
+    return mime ? { buffer, mime } : null
+  }
+
+  const relative = decodeURIComponent(ref.split('?')[0]).replace(/^\/+/, '')
+  const absolute = path.resolve(PUBLIC_DIR, relative)
+  if (!absolute.startsWith(PUBLIC_DIR + path.sep)) return null
+  if (!IMAGE_EXTENSIONS.has(path.extname(absolute).toLowerCase())) return null
+  const buffer = await readFile(absolute).catch(() => null)
+  if (!buffer || buffer.length > MAX_IMAGE_BYTES) return null
+  const mime = mimeFromBuffer(buffer)
+  return mime ? { buffer, mime } : null
+}
+
 export async function POST(req: Request) {
+  const quota = consumeQuota(clientIp(req))
+  if (quota !== 'ok') {
+    return NextResponse.json(
+      {
+        error: 'RATE_LIMITED',
+        message:
+          quota === 'ip'
+            ? 'Vous avez atteint la limite d’essais pour le moment. Réessayez dans une heure.'
+            : 'L’essayage virtuel a atteint sa limite du jour. Réessayez demain ou écrivez-nous sur WhatsApp.',
+      },
+      { status: 429 }
+    )
+  }
+
   try {
     const body = await req.json()
     const {
@@ -172,8 +277,6 @@ export async function POST(req: Request) {
       colorName,
       fabric,
       cut,
-      adminApiKey,
-      hfToken: clientHfToken,
     } = body as {
       userPhotoDataUrl?: string
       suitImagePath?: string
@@ -181,8 +284,6 @@ export async function POST(req: Request) {
       colorName?: string
       fabric?: string
       cut?: string
-      adminApiKey?: string
-      hfToken?: string
     }
 
     if (!userPhotoDataUrl || !userPhotoDataUrl.startsWith('data:image/')) {
@@ -202,6 +303,12 @@ export async function POST(req: Request) {
     const userMimeType = match[1]
     const userBase64 = match[2]
     const userBuffer = Buffer.from(userBase64, 'base64')
+    if (userBuffer.length > MAX_IMAGE_BYTES) {
+      return NextResponse.json(
+        { error: 'PHOTO_TOO_LARGE', message: 'Votre photo est trop lourde (8 Mo maximum).' },
+        { status: 413 }
+      )
+    }
 
     // Read reference suit image from public/
     let suitBase64 = ''
@@ -209,26 +316,32 @@ export async function POST(req: Request) {
     let suitBuffer: Buffer = Buffer.alloc(0)
 
     if (suitImagePath && suitImagePath.startsWith('data:image/')) {
-      const sMatch = suitImagePath.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/)
+      const sMatch = suitImagePath.match(/^data:(image\/(?:png|jpe?g|webp));base64,(.+)$/)
       if (sMatch) {
-        suitMimeType = sMatch[1]
-        suitBase64 = sMatch[2]
-        suitBuffer = Buffer.from(suitBase64, 'base64')
+        suitBuffer = Buffer.from(sMatch[2], 'base64')
+        if (suitBuffer.length <= MAX_IMAGE_BYTES) {
+          suitMimeType = sMatch[1]
+          suitBase64 = sMatch[2]
+        } else {
+          suitBuffer = Buffer.alloc(0)
+        }
       }
     } else if (suitImagePath) {
-      const cleanRel = suitImagePath.replace(/^\//, '')
-      const absSuitPath = path.join(process.cwd(), 'public', cleanRel)
-      suitBuffer = await readFile(absSuitPath)
-      suitBase64 = suitBuffer.toString('base64')
-      if (suitBuffer[0] === 0x89 && suitBuffer[1] === 0x50) {
-        suitMimeType = 'image/png'
-      } else {
-        suitMimeType = 'image/jpeg'
+      const suit = await loadSuitImage(suitImagePath)
+      if (!suit) {
+        return NextResponse.json(
+          { error: 'INVALID_SUIT_IMAGE', message: 'Photo du modèle introuvable.' },
+          { status: 400 }
+        )
       }
+      suitBuffer = suit.buffer
+      suitMimeType = suit.mime
+      suitBase64 = suit.buffer.toString('base64')
     }
 
-    const apiKey = (adminApiKey || process.env.GEMINI_API_KEY || '').trim()
-    const hfToken = (clientHfToken || process.env.HF_TOKEN || '').trim()
+    // Les clés restent côté serveur : on n'accepte jamais une clé envoyée par le navigateur.
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim()
+    const hfToken = (process.env.HF_TOKEN || '').trim()
     let geminiQuotaBlocked = false
 
     // ------------------------------------------------------------------
@@ -328,12 +441,14 @@ export async function POST(req: Request) {
         lastVtonErr.toLowerCase().includes('zerogpu') ||
         lastVtonErr.includes('429')
 
+      if (needsHfTokenHint || geminiQuotaBlocked) {
+        console.warn('[try-on] quota atteint', { geminiQuotaBlocked, lastVtonErr })
+      }
       return NextResponse.json(
         {
-          error: needsHfTokenHint ? 'FREE_GPU_QUOTA' : 'UPSTREAM_BUSY',
-          message: geminiQuotaBlocked
-            ? 'Votre clé Google AI Studio est sur le forfait Gratuit (« limit: 0 » : Google bloque la génération d’images sans facturation activée), et le serveur d’essayage gratuit de secours (IDM-VTON) est momentanément saturé. Ajoutez un jeton gratuit Hugging Face (HF_TOKEN, sans carte bancaire) ci-dessous ou réessayez dans 1 minute.'
-            : 'Le moteur d’essayage gratuit (IDM-VTON) est momentanément très sollicité. Ajoutez un jeton gratuit Hugging Face (HF_TOKEN, 100 % gratuit sans carte bancaire) pour un accès prioritaire, ou réessayez dans un instant.',
+          error: 'UPSTREAM_BUSY',
+          message:
+            'L’essayage virtuel est très sollicité en ce moment. Réessayez dans quelques minutes.',
         },
         { status: 503 }
       )
@@ -347,13 +462,11 @@ export async function POST(req: Request) {
       { status: 400 }
     )
   } catch (err) {
+    console.error('[try-on]', err)
     return NextResponse.json(
       {
         error: 'INTERNAL_ERROR',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Erreur interne lors de la préparation de l’essayage.',
+        message: 'Erreur interne lors de la préparation de l’essayage.',
       },
       { status: 500 }
     )

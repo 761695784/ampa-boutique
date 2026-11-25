@@ -52,6 +52,25 @@ type AdminTab =
   | 'settings'
 
 const STUDIO_IMAGES = [
+  { label: 'Buste Droit Marine', src: '/ampa-buste-droit-marine.jpg' },
+  { label: 'Buste Droit Noir', src: '/ampa-buste-droit-noir.jpg' },
+  { label: 'Buste Droit Anthracite', src: '/ampa-buste-droit-anthracite.jpg' },
+  { label: 'Buste Droit Gris Perle', src: '/ampa-buste-droit-gris.jpg' },
+  { label: 'Buste Droit Émeraude', src: '/ampa-buste-droit-emeraude.jpg' },
+  { label: 'Buste Droit Tabac', src: '/ampa-buste-droit-tabac.jpg' },
+  { label: 'Buste Droit Bordeaux', src: '/ampa-buste-droit-bordeaux.jpg' },
+  { label: 'Buste Croisé Indigo', src: '/ampa-buste-croise-indigo.jpg' },
+  { label: 'Buste Croisé Gris', src: '/ampa-buste-croise-gris.jpg' },
+  { label: 'Buste Croisé Rayé', src: '/ampa-buste-croise-raye.jpg' },
+  { label: 'Buste Croisé Bordeaux', src: '/ampa-buste-croise-bordeaux.jpg' },
+  { label: 'Buste Croisé Espresso', src: '/ampa-buste-croise-espresso.jpg' },
+  { label: 'Buste Col Mao Noir/Or', src: '/ampa-buste-mao-noir-or.jpg' },
+  { label: 'Buste Lin Sable', src: '/ampa-buste-lin-sable.jpg' },
+  { label: 'Buste Safari Émeraude', src: '/ampa-buste-safari-emeraude.jpg' },
+  { label: 'Buste Safari Taupe', src: '/ampa-buste-safari-taupe.jpg' },
+  { label: 'Look Croisé Indigo', src: '/ampa-look-croise-indigo.jpg' },
+  { label: 'Look Smoking Ivoire', src: '/ampa-look-smoking-ivoire.jpg' },
+  { label: 'Look Safari Émeraude', src: '/ampa-look-safari-emeraude.jpg' },
   { label: 'Le Diplomate Olive', src: '/ampa-hero.png' },
   { label: 'Le Diplomate Tabac', src: '/ampa-diplomate.png' },
   { label: 'Costume Bleu Nuit', src: '/ampa-suit.png' },
@@ -69,6 +88,7 @@ const COLLECTION_OPTIONS: {
 }[] = [
   { tag: 'croises', label: 'Costumes Croisés', category: 'costumes' },
   { tag: 'deux-trois-pieces', label: '2 & 3 Pièces', category: 'costumes' },
+  { tag: 'col-mao-ceremonie', label: 'Col Mao & Cérémonie', category: 'costumes' },
   { tag: 'smokings-gala', label: 'Smokings & Gala', category: 'costumes' },
   { tag: 'safari-sahelien', label: 'Costumes Safari', category: 'manteaux' },
   { tag: 'manteaux-blazers', label: 'Manteaux & Blazers', category: 'manteaux' },

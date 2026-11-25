@@ -18,7 +18,7 @@ export async function generateMetadata({
   if (!product) return { title: 'Pièce introuvable' }
   return {
     title: product.name,
-    description: `${product.name} (${product.reference}) chez AMPA Boutique à Dakar. ${formatPrice(product.price) ?? 'Prix sur demande'} · Livraison express 24h et retouche ourlet 30 min.`,
+    description: `${product.name} (${product.reference}) chez AMPA Boutique à Dakar. ${product.price !== null ? `À partir de ${formatPrice(product.price)}` : 'Prix sur demande'}. Commande sur WhatsApp.`,
     openGraph: {
       title: `${product.name} | AMPA Boutique Dakar`,
       description: product.description,

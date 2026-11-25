@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import type { Product } from '@/lib/products'
 import { formatPrice, getWhatsAppUrl, AMPA_WHATSAPP_DISPLAY } from '@/lib/products'
+import { colorKey, isOrderable, mainFormula, orderableFormulas, sizeOptions } from '@/lib/catalog'
 import { useStore } from './store-context'
 
 type StudioTab = 'draping' | 'ai-tryon'
@@ -117,28 +118,40 @@ function scoreColorHarmony(hex: string, skin: SkinAnalysis | null): { score: num
   const h = hex.toLowerCase()
   const undertone = skin?.undertone ?? 'warm'
 
+  if (h.includes('581f2b') || h.includes('3c2820')) {
+    return {
+      score: undertone === 'warm' ? 98 : 96,
+      note: 'Les nuances profondes Grand Cru (Bordeaux Lie-de-Vin, Brun Espresso) créent une richesse magnétique avec votre carnation sans jamais durcir le regard.',
+    }
+  }
+  if (h.includes('ece5d5') || h.includes('cbbba2') || h.includes('8d7b68')) {
+    return {
+      score: 97,
+      note: 'Les tons clairs solaires (Ivoire Gala, Sable Lin, Taupe) captent la lumière naturelle et offrent un contraste d’apparat lumineux autour du visage.',
+    }
+  }
   if (h.includes('6e472b') || h.includes('a8794e') || h.includes('c8b496')) {
     return {
       score: undertone === 'warm' ? 98 : 95,
       note: 'Les pigments terreux et solaires (Tabac, Sable, Camel) réchauffent immédiatement votre carnation et illuminent le visage avec une chemise blanche.',
     }
   }
-  if (h.includes('4a5240') || h.includes('535644')) {
+  if (h.includes('4a5240') || h.includes('535644') || h.includes('2d3f2e') || h.includes('283b2a')) {
     return {
       score: undertone === 'deep-cool' ? 97 : 96,
-      note: 'Le Vert Olive Impérial crée un accord organique profond et contemporain qui souligne la structure de la mâchoire sans durcir les traits.',
+      note: 'Le Vert Forêt & Olive Impérial crée un accord organique profond et contemporain qui souligne la structure de la mâchoire sans durcir les traits.',
     }
   }
-  if (h.includes('141416') || h.includes('18181a')) {
+  if (h.includes('141416') || h.includes('18181a') || h.includes('17191c')) {
     return {
       score: undertone === 'deep-cool' ? 98 : 95,
-      note: 'Le contraste franc Noir Onyx & Col Blanc apporte une autorité de gala souveraine, idéale pour les réceptions du soir et mariages.',
+      note: 'Le contraste franc Noir Onyx apporte une autorité de gala souveraine, idéale pour les réceptions du soir et mariages.',
     }
   }
-  if (h.includes('202d40') || h.includes('1c2838') || h.includes('172030')) {
+  if (h.includes('202d40') || h.includes('1c2838') || h.includes('172030') || h.includes('252f59') || h.includes('22315c')) {
     return {
-      score: 96,
-      note: 'Le Bleu Nuit absorbe la lumière avec sobriété et adoucit les ombres du visage pour une prestance présidentielle irréprochable.',
+      score: 97,
+      note: 'Le Bleu Indigo & Bleu Nuit absorbe la lumière avec noblesse et adoucit les ombres du visage pour une prestance ministérielle irréprochable.',
     }
   }
   return {
@@ -304,9 +317,6 @@ export function VirtualTryOn({
     setAiError(null)
     setNeedsApiKey(false)
 
-    const keyToUse = overrideKey ?? savedAdminKey
-    const hfToUse = overrideHf ?? savedHfToken
-
     try {
       const res = await fetch('/api/try-on', {
         method: 'POST',
@@ -318,8 +328,6 @@ export function VirtualTryOn({
           colorName: activeColor?.name,
           fabric: activeProduct?.fabric,
           cut: activeProduct?.cut,
-          adminApiKey: keyToUse || undefined,
-          hfToken: hfToUse || undefined,
         }),
       })
 
@@ -397,13 +405,22 @@ export function VirtualTryOn({
     a.click()
   }
 
-  const handleAddToCartFromTryOn = () => {
-    if (!activeProduct || !activeColor) return
-    const chosenSize =
-      sizeProfile && activeProduct.sizes.includes(sizeProfile.recommendedSize)
-        ? sizeProfile.recommendedSize
-        : activeProduct.sizes[Math.floor(activeProduct.sizes.length / 2)] || '50'
+  // Combinaison réelle pour le panier : formule principale, taille recommandée si elle est commandable.
+  const tryOnColorId = activeColor ? colorKey(activeColor) : ''
+  const tryOnFormula = activeProduct
+    ? orderableFormulas(activeProduct, tryOnColorId).find((f) => f.id === mainFormula(activeProduct)?.id) ??
+      orderableFormulas(activeProduct, tryOnColorId)[0]
+    : undefined
+  const tryOnSizes =
+    activeProduct && tryOnFormula
+      ? sizeOptions(activeProduct, tryOnColorId, tryOnFormula.id).filter((o) => o.orderable)
+      : []
+  const tryOnVariant =
+    tryOnSizes.find((o) => o.size === sizeProfile?.recommendedSize)?.variant ??
+    tryOnSizes[Math.floor(tryOnSizes.length / 2)]?.variant
 
+  const handleAddToCartFromTryOn = () => {
+    if (!activeProduct || !activeColor || !tryOnFormula || !isOrderable(tryOnVariant)) return
     addToCart({
       slug: activeProduct.slug,
       name: activeProduct.name,
@@ -411,12 +428,9 @@ export function VirtualTryOn({
       image: suitImageSrc,
       colorName: activeColor.name,
       colorHex: activeColor.hex,
-      size: chosenSize,
-      formulaLabel:
-        activeProduct.formulas?.[0]?.label ||
-        activeProduct.formula?.[0] ||
-        'Pièce seule (Standard)',
-      unitPrice: activeProduct.price ?? 95000,
+      size: tryOnVariant.size,
+      formulaLabel: tryOnFormula.label,
+      unitPrice: tryOnVariant.price,
       hemRequested: false,
       quantity: 1,
     })
@@ -847,7 +861,7 @@ export function VirtualTryOn({
               >
                 <ShoppingBag size={17} />
                 <span>
-                  Ajouter au panier ({formatPrice(activeProduct?.price ?? null)})
+                  Ajouter au panier ({formatPrice(tryOnVariant?.price ?? null)})
                 </span>
               </button>
 

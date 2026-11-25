@@ -1,7 +1,8 @@
 'use client'
 
 import React, { createContext, useContext, useEffect, useState } from 'react'
-import type { Product, SizeProfile } from '@/lib/products'
+import type { Product, SizeProfile, StoreSettings } from '@/lib/products'
+import { configureWhatsApp } from '@/lib/products'
 
 export type CartItem = {
   id: string
@@ -246,10 +247,15 @@ const StoreContext = createContext<StoreContextType | null>(null)
 export function StoreProvider({
   children,
   initialProducts = [],
+  settings,
 }: {
   children: React.ReactNode
   initialProducts?: Product[]
+  settings?: StoreSettings
 }) {
+  // Le numéro WhatsApp réglé dans le back-office doit être connu avant le rendu des enfants.
+  configureWhatsApp(settings?.whatsappNumber)
+
   const [products, setProducts] = useState<Product[]>(initialProducts)
   const [cart, setCart] = useState<CartItem[]>([])
   const [cartOpen, setCartOpen] = useState(false)
@@ -265,12 +271,14 @@ export function StoreProvider({
   const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
+    setProducts(initialProducts)
+  }, [initialProducts])
+
+  useEffect(() => {
     try {
-      const savedProducts = localStorage.getItem('ampa_products_v1')
-      if (savedProducts) {
-        const parsed = JSON.parse(savedProducts)
-        if (Array.isArray(parsed) && parsed.length > 0) setProducts(parsed)
-      }
+      // Le catalogue vient toujours du serveur (API Laravel). On efface l'ancienne copie locale,
+      // qui pouvait afficher des prix périmés à un visiteur.
+      localStorage.removeItem('ampa_products_v1')
       const savedCart = localStorage.getItem('ampa_cart_v1')
       if (savedCart) setCart(JSON.parse(savedCart))
       const savedWishlist = localStorage.getItem('ampa_wishlist_v1')
@@ -291,13 +299,6 @@ export function StoreProvider({
     }
     setHydrated(true)
   }, [])
-
-  useEffect(() => {
-    if (!hydrated) return
-    try {
-      localStorage.setItem('ampa_products_v1', JSON.stringify(products))
-    } catch {}
-  }, [products, hydrated])
 
   useEffect(() => {
     if (!hydrated) return
@@ -422,12 +423,7 @@ export function StoreProvider({
     setProducts((prev) => prev.filter((p) => p.slug !== slug))
   }
 
-  const resetCatalog = () => {
-    setProducts(initialProducts)
-    try {
-      localStorage.removeItem('ampa_products_v1')
-    } catch {}
-  }
+  const resetCatalog = () => setProducts(initialProducts)
 
   const addGiftCard = (gc: GiftCardRecord) => {
     setGiftCards((prev) => [gc, ...prev])

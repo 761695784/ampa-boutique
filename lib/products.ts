@@ -3,16 +3,30 @@ export type ProductCategory = 'costumes' | 'manteaux' | 'smokings' | 'safari' | 
 export type ProductSubcategory =
   | 'croises'
   | 'deux-trois-pieces'
+  | 'col-mao-ceremonie'
   | 'smokings-gala'
   | 'safari-sahelien'
   | 'manteaux-blazers'
   | 'chemises-accessoires'
 
+import {
+  type ProductVariant,
+  type VariantAvailability,
+  colorKey,
+  fromPrice,
+  orderableSizes,
+  orderableVariants,
+  visibleColors,
+} from './catalog'
+
+export type { ProductVariant, VariantAvailability }
+
 export type ProductFormula = {
   id: string
   label: string
-  priceDelta: number
-  description: string
+  description?: string
+  /** Uniquement pour les données de démonstration : avec l'API, chaque combinaison a son propre prix. */
+  priceDelta?: number
 }
 
 export type Product = {
@@ -23,13 +37,21 @@ export type Product = {
   category: 'costumes' | 'manteaux'
   collectionTag: ProductSubcategory
   collectionLabel: string
+  presentation?: 'buste' | 'editorial'
   badge?: string
   fabric?: string
   cut?: string
   image: string
-  colors: { name: string; hex: string; image?: string }[]
+  colors: { id?: string; name: string; hex: string; image?: string; images?: string[] }[]
+  /** Déduit des variantes : tailles commandables. */
   sizes: string[]
+  /** Déduit des variantes : prix d'appel « dès … » (formule principale). */
   price: number | null
+  /** Combinaisons coloris × formule × taille avec prix et disponibilité. Source de vérité. */
+  variants?: ProductVariant[]
+  /** Délai affiché pour les combinaisons « Sur commande » (réglage du back-office). */
+  onOrderDelay?: string
+  url?: string
   compareAtPrice?: number
   formula?: string[]
   formulas?: ProductFormula[]
@@ -505,26 +527,698 @@ const demoProducts: Product[] = [
     unhemmedNote: false,
     featured: true,
   },
+  // --- NOUVEAUX MODÈLES SUR BUSTE MANNEQUIN TAILLEUR & ÉDITORIAUX ---
+  {
+    slug: 'costume-croise-buste-bleu-indigo',
+    name: 'Costume Croisé « Le Ministre » Bleu Indigo',
+    subtitle: 'Présentation Buste Tailleur · Coupe 6 boutons & Pantalon Gurkha',
+    reference: 'AM-106',
+    category: 'costumes',
+    collectionTag: 'croises',
+    collectionLabel: 'Costumes Croisés',
+    presentation: 'buste',
+    badge: 'SUR BUSTE · NOUVEAU',
+    fabric: "Super 200's · Laine Vierge Indigo",
+    cut: 'Coupe Croisée 6×2 Revers Pointe',
+    image: '/ampa-buste-croise-indigo.jpg',
+    colors: [
+      {
+        name: 'Bleu Indigo Royal (Buste)',
+        hex: '#252f59',
+        image: '/ampa-buste-croise-indigo.jpg',
+        images: ['/ampa-buste-croise-indigo.jpg', '/ampa-look-croise-indigo.jpg'],
+      },
+      { name: 'Bleu Indigo (Porté)', hex: '#22315c', image: '/ampa-look-croise-indigo.jpg' },
+      { name: 'Gris Perle Clair (Buste)', hex: '#9aa0a8', image: '/ampa-buste-croise-gris.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 95000,
+    compareAtPrice: 115000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Présenté sur buste mannequin d’atelier avec son pantalon à pattes de serrage bouclées, « Le Ministre » en laine Super 200’s Bleu Indigo offre une carrure souveraine et un drapé lumineux pour les audiences officielles comme les grandes réceptions.',
+    highlights: [
+      'Exposition fidèle sur buste tailleur avec pantalon assorti à boucle Gurkha',
+      'Veste croisée 6 boutons à larges revers en pointe et pochette assortie',
+      'Laine Super 200’s respirante à micro-armure lumineuse',
+      'Livré avec réserve d’ourlet — ajustement 30 min disponible au showroom',
+    ],
+    unhemmedNote: true,
+    featured: true,
+    bestSeller: true,
+  },
+  {
+    slug: 'costume-croise-buste-gris-perle',
+    name: 'Costume Croisé « Le Consul » Gris Perle Clair',
+    subtitle: 'Présentation Buste Tailleur · Super 200’s Solaire',
+    reference: 'AM-107',
+    category: 'costumes',
+    collectionTag: 'croises',
+    collectionLabel: 'Costumes Croisés',
+    presentation: 'buste',
+    badge: 'SUR BUSTE',
+    fabric: "Super 200's · Laine Mérinos Perle",
+    cut: 'Coupe Croisée Napolitaine',
+    image: '/ampa-buste-croise-gris.jpg',
+    colors: [
+      { name: 'Gris Perle Clair', hex: '#9aa0a8', image: '/ampa-buste-croise-gris.jpg' },
+      { name: 'Anthracite Rayé Craie', hex: '#474a4f', image: '/ampa-buste-croise-raye.jpg' },
+      { name: 'Bleu Indigo Royal', hex: '#252f59', image: '/ampa-buste-croise-indigo.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58'],
+    price: 95000,
+    compareAtPrice: 112000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'D’une fraîcheur visuelle incomparable sous le soleil de Dakar, « Le Consul » Gris Perle Clair marie l’architecture d’un croisé 6 boutons à la légèreté d’une laine froide Super 200’s, accompagné de son pantalon à boucle latérale.',
+    highlights: [
+      'Gris perle lumineux idéal pour mariages de jour, cérémonies et conseils',
+      'Boutons en corne véritable et revers en pointe piqués façon tailleur',
+      'Pantalon plissé à patte de serrage bouclée sans besoin de ceinture',
+      'Ourlet express 30 min avant livraison à Dakar',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'costume-croise-rayures-craie-anthracite',
+    name: 'Costume Croisé « Le Banquier » Anthracite Rayé',
+    subtitle: 'Présentation Buste Tailleur · Fines rayures craie sartoriales',
+    reference: 'AM-108',
+    category: 'costumes',
+    collectionTag: 'croises',
+    collectionLabel: 'Costumes Croisés',
+    presentation: 'buste',
+    badge: 'ÉDITION PRESTIGE',
+    fabric: "Super 200's · Flanelle Légère Rayée",
+    cut: 'Coupe Croisée Banquier 6×2',
+    image: '/ampa-buste-croise-raye.jpg',
+    colors: [
+      { name: 'Anthracite Rayures Craie', hex: '#474a4f', image: '/ampa-buste-croise-raye.jpg' },
+      { name: 'Gris Perle Uni', hex: '#9aa0a8', image: '/ampa-buste-croise-gris.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 98000,
+    compareAtPrice: 118000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'L’archétype du power-suit sartorial. Ses fines rayures craie espacées allongent verticalement la silhouette tout en affirmant une autorité exécutive immédiate, présenté complet avec son pantalon assorti à patte Gurkha.',
+    highlights: [
+      'Raccord parfait des rayures craie aux épaules, revers et poches',
+      'Épaule structurée Savile Row et entoilage souple respirant',
+      'Pantalon assorti à pinces et boucle d’ajustement à la taille',
+      'Idéal pour dirigeants, avocats et sommets internationaux',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'costume-croise-bordeaux-imperial',
+    name: 'Costume Croisé « L’Excellence » Bordeaux Lie-de-Vin',
+    subtitle: 'Présentation Buste Tailleur · Drap profond de cérémonie',
+    reference: 'AM-109',
+    category: 'costumes',
+    collectionTag: 'croises',
+    collectionLabel: 'Costumes Croisés',
+    presentation: 'buste',
+    badge: 'MARIAGE & VIP',
+    fabric: "Super 200's · Laine Vierge Grand Cru",
+    cut: 'Coupe Croisée Cérémonie',
+    image: '/ampa-buste-croise-bordeaux.jpg',
+    colors: [
+      { name: 'Bordeaux Lie-de-Vin', hex: '#581f2b', image: '/ampa-buste-croise-bordeaux.jpg' },
+      { name: 'Brun Chocolat Espresso', hex: '#3c2820', image: '/ampa-buste-croise-espresso.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58'],
+    price: 98000,
+    compareAtPrice: 120000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Un bordeaux lie-de-vin d’une richesse rare qui sublime particulièrement les carnations chaudes et ébène. Pensé pour le marié moderne ou l’invité d’honneur qui souhaite se distinguer avec raffinement.',
+    highlights: [
+      'Pigments profonds lie-de-vin aux reflets soyeux sous l’éclairage du soir',
+      'Accord magistral avec chemise blanche et cravate or champagne',
+      'Pantalon assorti à patte de serrage bouclée inclus',
+      'Retouche d’ourlet express en 30 minutes à Dakar',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'costume-croise-chocolat-espresso',
+    name: 'Costume Croisé « Le Régent » Brun Espresso',
+    subtitle: 'Présentation Buste Tailleur · Ton terreux intense & chaud',
+    reference: 'AM-110',
+    category: 'costumes',
+    collectionTag: 'croises',
+    collectionLabel: 'Costumes Croisés',
+    presentation: 'buste',
+    badge: 'SUR BUSTE',
+    fabric: "Super 200's · Laine Peignée",
+    cut: 'Coupe Croisée Structurée',
+    image: '/ampa-buste-croise-espresso.jpg',
+    colors: [
+      { name: 'Brun Chocolat Espresso', hex: '#3c2820', image: '/ampa-buste-croise-espresso.jpg' },
+      { name: 'Marron Tabac', hex: '#6e472b', image: '/ampa-diplomate.png' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 95000,
+    compareAtPrice: 112000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Plus chaleureux que le noir et plus singulier que le gris, le Brun Espresso s’impose comme la nouvelle référence des vestiaires diplomatiques et sartoriaux contemporains.',
+    highlights: [
+      'Drap de laine Super 200’s teint en fil au tombé impeccable',
+      'Revers en pointe généreux qui élargissent visuellement le buste',
+      'Pantalon coordonné livré avec réserve de longueur pour ourlet sur-mesure',
+    ],
+    unhemmedNote: true,
+    featured: false,
+  },
+  {
+    slug: 'costume-col-mao-souverain-noir-or',
+    name: 'Costume Col Mao « Le Dignitaire » Noir & Or',
+    subtitle: 'Présentation Buste Tailleur · Col officier 5 boutons cerclés d’or',
+    reference: 'AM-111',
+    category: 'costumes',
+    collectionTag: 'col-mao-ceremonie',
+    collectionLabel: 'Col Mao & Cérémonie',
+    presentation: 'buste',
+    badge: 'EXCLUSIVITÉ GALA',
+    fabric: "Super 200's · Laine Noir Onyx",
+    cut: 'Coupe Officier Col Mao',
+    image: '/ampa-buste-mao-noir-or.jpg',
+    colors: [
+      { name: 'Noir Onyx & Boutons Or', hex: '#17191c', image: '/ampa-buste-mao-noir-or.jpg' },
+      { name: 'Vert Forêt Col Chemise', hex: '#2d3f2e', image: '/ampa-buste-safari-emeraude.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 105000,
+    compareAtPrice: 125000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Silhouette impériale à col Mao structuré rehaussé de cinq boutons noirs cerclés d’or et d’une pochette de soie dorée. Une alternative noble au smoking classique pour les galas, Tabaski, Korité et réceptions officielles à Dakar.',
+    highlights: [
+      'Col Mao rigide au maintien parfait toute la soirée, sans cravate requise',
+      'Cinq boutons d’apparat cerclés de métal doré et pochette coordonnée',
+      'Pantalon noir onyx à ceinture Gurkha bouclée assorti',
+      'Ourlet réalisé en 30 min par notre maître tailleur',
+    ],
+    unhemmedNote: true,
+    featured: true,
+    bestSeller: true,
+  },
+  {
+    slug: 'costume-riviera-lin-laine-sable',
+    name: 'Costume 2 Pièces « Le Riviera » Sable Lin & Laine',
+    subtitle: 'Présentation Buste Tailleur · Fraîcheur estivale Almadies & Saly',
+    reference: 'AM-112',
+    category: 'costumes',
+    collectionTag: 'deux-trois-pieces',
+    collectionLabel: 'Costumes 2 & 3 Pièces',
+    presentation: 'buste',
+    badge: 'SUR BUSTE · ÉTÉ',
+    fabric: '65% Laine Vierge · 35% Lin Italien',
+    cut: 'Coupe Droite 2 Boutons Souple',
+    image: '/ampa-buste-lin-sable.jpg',
+    colors: [
+      { name: 'Sable Écru Naturel', hex: '#cbbba2', image: '/ampa-buste-lin-sable.jpg' },
+      { name: 'Taupe Sahélien', hex: '#8d7b68', image: '/ampa-buste-safari-taupe.jpg' },
+    ],
+    sizes: ['44', '46', '48', '50', '52', '54', '56', '58'],
+    price: 88000,
+    compareAtPrice: 105000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Mariage subtil du lin italien pour la respirabilité et de la laine vierge pour éviter le froissement. Idéal pour les mariages en bord de mer aux Almadies, à Saly ou les déjeuners d’affaires en terrasse.',
+    highlights: [
+      'Mélange laine & lin thermorégulateur ultra-léger sur l’épaule',
+      'Veste droite 2 boutons à cran aigu et poches à rabat',
+      'Pantalon sable à patte de serrage Gurkha présenté sous le buste',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'smoking-gala-palais-ivoire-satin',
+    name: 'Smoking de Gala « Le Palais » Ivoire & Revers Satin',
+    subtitle: 'Veste Dinner Ivoire à revers châle noir & Pantalon Onyx',
+    reference: 'AM-113',
+    category: 'costumes',
+    collectionTag: 'smokings-gala',
+    collectionLabel: 'Smokings & Cérémonie',
+    presentation: 'editorial',
+    badge: 'ÉDITION MARIÉ',
+    fabric: 'Laine Crème Ivoire & Satin de Soie Noir',
+    cut: 'Coupe Dinner Jacket Revers Châle',
+    image: '/ampa-look-smoking-ivoire.jpg',
+    colors: [
+      { name: 'Ivoire & Satin Noir', hex: '#ece5d5', image: '/ampa-look-smoking-ivoire.jpg' },
+      { name: 'Noir Onyx Intégral', hex: '#141416', image: '/ampa-smoking.png' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58'],
+    price: 130000,
+    compareAtPrice: 155000,
+    formulas: [
+      {
+        id: 'dinner-standard',
+        label: 'Ensemble Smoking 2 pièces (Veste Ivoire + Pantalon Noir)',
+        priceDelta: 0,
+        description: 'Veste ivoire à revers châle satin noir + pantalon noir à galon satiné.',
+      },
+      {
+        id: 'dinner-complet',
+        label: 'Pack Marié Royal (+ Chemise Plissée, Nœud Papillon, Ceinture & Boutons)',
+        priceDelta: 22000,
+        description: 'Tenue de cérémonie complète prête à porter avec housse rigide AMPA.',
+      },
+    ],
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'La tenue de marié et de tapis rouge par excellence. Le contraste entre la veste ivoire lumineuse, le revers châle en satin noir profond et le pantalon fuselé onyx garantit une allure inoubliable.',
+    highlights: [
+      'Revers châle gainé de satin de soie véritable anti-reflet',
+      'Veste 1 bouton recouvert de satin avec poches passepoilées',
+      'Pantalon de smoking noir à bande satinée latérale inclus',
+    ],
+    unhemmedNote: true,
+    featured: true,
+    bestSeller: true,
+  },
+  {
+    slug: 'costume-croise-look-emissaire-indigo',
+    name: 'Costume Croisé « L’Émissaire » Bleu Roi Solaire',
+    subtitle: 'Édition Lookbook Dakar · Laine Super 200’s quatre saisons',
+    reference: 'AM-114',
+    category: 'costumes',
+    collectionTag: 'croises',
+    collectionLabel: 'Costumes Croisés',
+    presentation: 'editorial',
+    badge: 'NOUVEAUTÉ',
+    fabric: "Super 200's · Laine Froide",
+    cut: 'Coupe Croisée Ajustée',
+    image: '/ampa-look-croise-indigo.jpg',
+    colors: [
+      { name: 'Bleu Roi Solaire (Porté)', hex: '#22315c', image: '/ampa-look-croise-indigo.jpg' },
+      { name: 'Vue sur Buste Tailleur', hex: '#252f59', image: '/ampa-buste-croise-indigo.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58'],
+    price: 95000,
+    compareAtPrice: 115000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Photographié en lumière naturelle à Dakar, « L’Émissaire » révèle toute la profondeur de notre drap Bleu Roi Super 200’s associé à une coupe croisée nette qui structure les épaules.',
+    highlights: [
+      'Tombé net sans pli du matin jusqu’au soir',
+      'Double fente d’aisance au dos et demi-doublure respirante',
+      'Pantalon assorti ajustable aux hanches',
+    ],
+    unhemmedNote: true,
+    featured: false,
+  },
+  {
+    slug: 'costume-safari-buste-vert-emeraude',
+    name: 'Costume Safari « Le Gouverneur » Vert Forêt',
+    subtitle: 'Présentation Buste Tailleur · Col chemise boutonné sans cravate',
+    reference: 'AM-115',
+    category: 'manteaux',
+    collectionTag: 'safari-sahelien',
+    collectionLabel: 'Costumes Safari',
+    presentation: 'buste',
+    badge: 'SUR BUSTE · SAFARI',
+    fabric: "Super 200's · Gabardine Respirante",
+    cut: 'Coupe Safari Ministérielle 5 Boutons',
+    image: '/ampa-buste-safari-emeraude.jpg',
+    colors: [
+      {
+        name: 'Vert Forêt Émeraude (Buste)',
+        hex: '#2d3f2e',
+        image: '/ampa-buste-safari-emeraude.jpg',
+        images: ['/ampa-buste-safari-emeraude.jpg', '/ampa-look-safari-emeraude.jpg'],
+      },
+      { name: 'Vert Forêt (Porté)', hex: '#283b2a', image: '/ampa-look-safari-emeraude.jpg' },
+      { name: 'Taupe Gabardine (Buste)', hex: '#8d7b68', image: '/ampa-buste-safari-taupe.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 85000,
+    compareAtPrice: 98000,
+    formulas: [
+      {
+        id: 'safari-buste-std',
+        label: 'Ensemble Safari 2 pièces (Veste + Pantalon Gurkha)',
+        priceDelta: 0,
+        description: 'Tunique tailleur à col chemise et pantalon assorti à boucle latérale.',
+      },
+      {
+        id: 'safari-buste-hem',
+        label: 'Ensemble Safari + Ourlet Express 30 min inclus',
+        priceDelta: 3000,
+        description: 'Pantalon ajusté à votre mesure exacte avant livraison à Dakar.',
+      },
+    ],
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Inspiré des tenues officielles contemporaines d’Afrique de l’Ouest, « Le Gouverneur » en gabardine Vert Forêt se boutonne jusqu’au col chemise sans nécessiter de cravate, présenté sur buste avec son pantalon à boucle.',
+    highlights: [
+      'Ligne épurée à boutonnage droit et col chemise tailleur rigide',
+      'Poche poitrine passepoilée et deux poches basses à rabat',
+      'Pantalon assorti à patte de serrage bouclée inclus',
+    ],
+    unhemmedNote: true,
+    featured: true,
+    bestSeller: true,
+  },
+  {
+    slug: 'costume-safari-buste-taupe-gabardine',
+    name: 'Costume Safari « Le Chancelier » Taupe Cendré',
+    subtitle: 'Présentation Buste Tailleur · Gabardine infroissable 4 poches',
+    reference: 'AM-116',
+    category: 'manteaux',
+    collectionTag: 'safari-sahelien',
+    collectionLabel: 'Costumes Safari',
+    presentation: 'buste',
+    badge: 'SUR BUSTE · SAFARI',
+    fabric: "Super 200's · Gabardine Sahélienne",
+    cut: 'Coupe Safari Structurée',
+    image: '/ampa-buste-safari-taupe.jpg',
+    colors: [
+      { name: 'Taupe Cendré (Buste)', hex: '#8d7b68', image: '/ampa-buste-safari-taupe.jpg' },
+      { name: 'Vert Forêt (Buste)', hex: '#2d3f2e', image: '/ampa-buste-safari-emeraude.jpg' },
+      { name: 'Beige Sable', hex: '#c8b496', image: '/ampa-safari.png' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 85000,
+    compareAtPrice: 98000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Présenté sur mannequin buste en bois tourné, cet ensemble Safari Taupe Cendré incarne le chic décontracté dakarois : structuré comme un costume, léger et respirant comme une chemise sur-mesure.',
+    highlights: [
+      'Quatre poches à rabat boutonnées d’inspiration saharienne noble',
+      'Tissu infroissable idéal pour les déplacements et journées intenses',
+      'Pantalon assorti présenté plié sous la veste',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'costume-safari-ambassade-emeraude-porte',
+    name: 'Costume Safari « L’Ambassade » Émeraude',
+    subtitle: 'Édition Lookbook Dakar · Minimalisme sartorial 5 boutons',
+    reference: 'AM-117',
+    category: 'manteaux',
+    collectionTag: 'safari-sahelien',
+    collectionLabel: 'Costumes Safari',
+    presentation: 'editorial',
+    badge: 'SIGNATURE DAKAR',
+    fabric: "Super 200's · Laine Tropicale",
+    cut: 'Coupe Droite Minimaliste',
+    image: '/ampa-look-safari-emeraude.jpg',
+    colors: [
+      { name: 'Vert Émeraude (Porté)', hex: '#283b2a', image: '/ampa-look-safari-emeraude.jpg' },
+      { name: 'Vue sur Buste Tailleur', hex: '#2d3f2e', image: '/ampa-buste-safari-emeraude.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 85000,
+    compareAtPrice: 98000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Une allure architecturale sobre et magnétique, portée boutonnée jusqu’en haut. Sa nuance Vert Émeraude fait écho aux codes identitaires de la Maison AMPA.',
+    highlights: [
+      'Coupe nette sans revers qui allonge le buste',
+      'Laine tropicale ultra-respirante adaptée à toute l’année au Sénégal',
+      'Ourlet express réalisable en 30 minutes',
+    ],
+    unhemmedNote: true,
+    featured: false,
+  },
+  // --- COLLECTION COSTUMES DROITS 2 BOUTONS (NON CROISÉS) « LE SÉNATEUR » SUR BUSTE ---
+  {
+    slug: 'costume-droit-le-senateur-bleu-marine',
+    name: 'Costume Droit « Le Sénateur » Bleu Marine',
+    subtitle: 'Coupe Droite 2 Boutons (Non Croisé) · 8 Couleurs Disponibles sur Buste',
+    reference: 'AM-118',
+    category: 'costumes',
+    collectionTag: 'deux-trois-pieces',
+    collectionLabel: 'Costumes 2 & 3 Pièces',
+    presentation: 'buste',
+    badge: 'COUPE DROITE · 8 NUANCES',
+    fabric: "Super 200's · Laine Vierge Quatre Saisons",
+    cut: 'Coupe Droite 2 Boutons Ajustée',
+    image: '/ampa-buste-droit-marine.jpg',
+    colors: [
+      {
+        name: 'Bleu Marine Présidentiel',
+        hex: '#1e2c50',
+        image: '/ampa-buste-droit-marine.jpg',
+        images: ['/ampa-buste-droit-marine.jpg', '/ampa-suit.png'],
+      },
+      { name: 'Noir Onyx Cérémonie', hex: '#1a1c20', image: '/ampa-buste-droit-noir.jpg' },
+      { name: 'Gris Anthracite', hex: '#42464c', image: '/ampa-buste-droit-anthracite.jpg' },
+      { name: 'Gris Perle Clair', hex: '#848990', image: '/ampa-buste-droit-gris.jpg' },
+      { name: 'Vert Forêt Impérial', hex: '#203a2b', image: '/ampa-buste-droit-emeraude.jpg' },
+      { name: 'Brun Tabac Cognac', hex: '#68422a', image: '/ampa-buste-droit-tabac.jpg' },
+      { name: 'Bordeaux Grand Cru', hex: '#561c28', image: '/ampa-buste-droit-bordeaux.jpg' },
+      { name: 'Sable Écru Naturel', hex: '#cbbba2', image: '/ampa-buste-lin-sable.jpg' },
+    ],
+    sizes: ['44', '46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 85000,
+    compareAtPrice: 105000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Pour les amateurs de sobriété présidentielle qui préfèrent la fluidité d’un costume droit non croisé. « Le Sénateur » présente un boutonnage simple 2 boutons à cran tailleur surpiqué, accompagné de son pantalon assorti à patte de serrage bouclée Gurkha. Décliné en 8 nuances sartoriales.',
+    highlights: [
+      'Veste droite simple boutonnage (non croisée) qui élance naturellement la silhouette',
+      'Surpiqûres tailleur AMF le long des revers et des poches plaquées',
+      'Pantalon coordonné à pinces et boucle d’ajustement Gurkha sans ceinture',
+      'Disponible immédiatement en 8 coloris exécutifs (Marine, Noir, Anthracite, Gris, Émeraude, Tabac, Bordeaux, Sable)',
+    ],
+    unhemmedNote: true,
+    featured: true,
+    bestSeller: true,
+  },
+  {
+    slug: 'costume-droit-le-senateur-noir-onyx',
+    name: 'Costume Droit « Le Sénateur » Noir Onyx',
+    subtitle: 'Coupe Droite 2 Boutons (Non Croisé) · Sobriété Officielle & Soirée',
+    reference: 'AM-119',
+    category: 'costumes',
+    collectionTag: 'deux-trois-pieces',
+    collectionLabel: 'Costumes 2 & 3 Pièces',
+    presentation: 'buste',
+    badge: 'SUR BUSTE · ESSENTIEL',
+    fabric: "Super 200's · Laine Noir Intense",
+    cut: 'Coupe Droite 2 Boutons',
+    image: '/ampa-buste-droit-noir.jpg',
+    colors: [
+      { name: 'Noir Onyx Intense', hex: '#1a1c20', image: '/ampa-buste-droit-noir.jpg' },
+      { name: 'Bleu Marine Présidentiel', hex: '#1e2c50', image: '/ampa-buste-droit-marine.jpg' },
+      { name: 'Gris Anthracite', hex: '#42464c', image: '/ampa-buste-droit-anthracite.jpg' },
+      { name: 'Bordeaux Grand Cru', hex: '#561c28', image: '/ampa-buste-droit-bordeaux.jpg' },
+    ],
+    sizes: ['44', '46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 85000,
+    compareAtPrice: 102000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'L’incontournable costume droit noir 2 boutons présenté sur buste tailleur. Sa coupe nette non croisée se porte aussi bien ouverte que boutonnée, du cabinet aux grandes réceptions nocturnes de Dakar.',
+    highlights: [
+      'Noir profond mat sans brillance synthétique grâce à la laine vierge Super 200’s',
+      'Coupe droite 2 boutons confortable et structurée aux épaules',
+      'Pantalon assorti à ceinture Gurkha bouclée inclus',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'costume-droit-le-magistrat-anthracite',
+    name: 'Costume Droit « Le Magistrat » Gris Anthracite',
+    subtitle: 'Coupe Droite 2 Boutons (Non Croisé) · Affaires & Audiences',
+    reference: 'AM-120',
+    category: 'costumes',
+    collectionTag: 'deux-trois-pieces',
+    collectionLabel: 'Costumes 2 & 3 Pièces',
+    presentation: 'buste',
+    badge: 'SUR BUSTE',
+    fabric: "Super 200's · Laine Froide Anthracite",
+    cut: 'Coupe Droite 2 Boutons',
+    image: '/ampa-buste-droit-anthracite.jpg',
+    colors: [
+      { name: 'Gris Anthracite', hex: '#42464c', image: '/ampa-buste-droit-anthracite.jpg' },
+      { name: 'Gris Perle Clair', hex: '#848990', image: '/ampa-buste-droit-gris.jpg' },
+      { name: 'Bleu Marine', hex: '#1e2c50', image: '/ampa-buste-droit-marine.jpg' },
+    ],
+    sizes: ['44', '46', '48', '50', '52', '54', '56', '58'],
+    price: 85000,
+    compareAtPrice: 100000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Le costume d’affaires par excellence en coupe droite 2 boutons. Son gris anthracite équilibré traverse les saisons avec une élégance discrète et autoritaire.',
+    highlights: [
+      'Veste droite simple boutonnage à cran aigu classique',
+      'Tissu infroissable respirant pensé pour les journées intenses',
+      'Pantalon à boucle latérale réglable livré avec réserve d’ourlet',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
+  {
+    slug: 'costume-droit-emeraude-et-tabac',
+    name: 'Costume Droit « Le Sénateur » Vert Forêt & Tabac',
+    subtitle: 'Coupe Droite 2 Boutons (Non Croisé) · Palette Signature AMPA',
+    reference: 'AM-121',
+    category: 'costumes',
+    collectionTag: 'deux-trois-pieces',
+    collectionLabel: 'Costumes 2 & 3 Pièces',
+    presentation: 'buste',
+    badge: 'SIGNATURE AMPA',
+    fabric: "Super 200's · Laine Vierge",
+    cut: 'Coupe Droite 2 Boutons',
+    image: '/ampa-buste-droit-emeraude.jpg',
+    colors: [
+      { name: 'Vert Forêt Impérial', hex: '#203a2b', image: '/ampa-buste-droit-emeraude.jpg' },
+      { name: 'Brun Tabac Cognac', hex: '#68422a', image: '/ampa-buste-droit-tabac.jpg' },
+      { name: 'Bordeaux Grand Cru', hex: '#561c28', image: '/ampa-buste-droit-bordeaux.jpg' },
+      { name: 'Gris Perle Clair', hex: '#848990', image: '/ampa-buste-droit-gris.jpg' },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 88000,
+    compareAtPrice: 105000,
+    formulas: defaultFormulas,
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Toute la noblesse de la palette chromatique Maison AMPA (Vert Forêt, Brun Tabac, Bordeaux et Gris Perle) réunie sur une coupe droite 2 boutons souple, moderne et facile à porter.',
+    highlights: [
+      'Alternative droite (non croisée) à notre gamme « Le Diplomate »',
+      'Surpiqûres tailleur soignées et pochette blanche assortie',
+      'Pantalon Gurkha assorti ajustable sans ceinture',
+    ],
+    unhemmedNote: true,
+    featured: true,
+  },
 ]
 
-const useApi = process.env.AMPA_API_URL
+// ---------------------------------------------------------------------------
+// Source des données
+//
+// En production, AMPA_API_URL pointe vers l'API Laravel (ex. https://admin.ampa-boutique.com).
+// Sans AMPA_API_URL (développement local), on utilise les données de démonstration ci-dessus.
+// Si l'API est configurée mais ne répond pas, on lève une erreur : Next.js garde alors la
+// dernière version en cache plutôt que d'afficher des produits et des prix de démonstration.
+// ---------------------------------------------------------------------------
+
+export const PRODUCTS_CACHE_TAG = 'products'
+const API_URL = process.env.AMPA_API_URL?.replace(/\/$/, '')
+
+type ApiList<T> = T[] | { data?: T[] }
+
+async function fetchApi<T>(path: string): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: { Accept: 'application/json' },
+    next: { revalidate: 300, tags: [PRODUCTS_CACHE_TAG] },
+  })
+  if (!response.ok) {
+    throw new Error(`API AMPA ${path} : HTTP ${response.status}`)
+  }
+  return response.json() as Promise<T>
+}
+
+/** Construit des variantes à partir de l'ancien format (prix unique + supplément de formule). */
+function demoVariants(product: Product): ProductVariant[] {
+  if (product.price === null) return []
+  const formulas = product.formulas?.length ? product.formulas : defaultFormulas
+  const availability: VariantAvailability = product.availability === 'available' ? 'in_stock' : 'on_order'
+  return product.colors.flatMap((color) =>
+    formulas.flatMap((formula) =>
+      product.sizes.map((size) => ({
+        color: colorKey(color),
+        formula: formula.id,
+        size,
+        price: (product.price ?? 0) + (formula.priceDelta ?? 0),
+        availability,
+      }))
+    )
+  )
+}
+
+/**
+ * Recalcule les champs de synthèse (prix d'appel, tailles, coloris visibles, disponibilité)
+ * à partir des variantes, pour que les cartes, filtres et recherches restent cohérents.
+ */
+export function normalizeProduct(raw: Product): Product {
+  const product: Product = {
+    ...raw,
+    formulas: raw.formulas?.length ? raw.formulas : raw.variants?.length ? [] : defaultFormulas,
+  }
+  if (!product.variants?.length) product.variants = demoVariants(raw)
+
+  const colors = visibleColors(product)
+  const sellable = orderableVariants(product)
+  return {
+    ...product,
+    colors,
+    sizes: orderableSizes(product),
+    price: fromPrice(product),
+    image: colors[0]?.image ?? product.image,
+    availability: sellable.some((v) => v.availability === 'in_stock') ? 'available' : 'to-confirm',
+  }
+}
+
+/** Règle de publication côté front : au moins un coloris visible et un prix validé. */
+const isSellable = (product: Product) => product.colors.length > 0 && product.price !== null
 
 export async function getProducts(): Promise<Product[]> {
-  if (useApi) {
-    try {
-      const response = await fetch(`${useApi.replace(/\/$/, '')}/api/products`, { next: { revalidate: 60 } })
-      if (response.ok) {
-        const payload = await response.json()
-        const list = (Array.isArray(payload) ? payload : payload.data ?? []).filter(
-          (product: Product & { published?: boolean }) => product.published !== false
-        )
-        if (list.length > 0) return list
-      }
-    } catch {
-      return demoProducts
-    }
+  const list = API_URL
+    ? await fetchApi<ApiList<Product & { published?: boolean }>>('/api/products').then((payload) =>
+        (Array.isArray(payload) ? payload : payload.data ?? []).filter((p) => p.published !== false)
+      )
+    : demoProducts
+  return list.map(normalizeProduct).filter(isSellable)
+}
+
+export type StoreSettings = {
+  whatsappNumber: string
+  onOrderDelay?: string
+}
+
+export async function getSettings(): Promise<StoreSettings> {
+  const fallback: StoreSettings = { whatsappNumber: DEFAULT_WHATSAPP }
+  if (!API_URL) return fallback
+  try {
+    const payload = await fetchApi<StoreSettings | { data?: StoreSettings }>('/api/settings')
+    const settings = ('data' in payload && payload.data ? payload.data : payload) as StoreSettings
+    return { ...fallback, ...settings, whatsappNumber: settings.whatsappNumber || fallback.whatsappNumber }
+  } catch {
+    return fallback
   }
-  return demoProducts
 }
 
 export async function getProduct(slug: string) {
@@ -665,9 +1359,26 @@ export function computeRecommendedSuitSize(input: {
   }
 }
 
-export const AMPA_WHATSAPP_RAW =
-  process.env.NEXT_PUBLIC_AMPA_WHATSAPP_NUMBER?.replace(/\D/g, '') || '221784211649'
-export const AMPA_WHATSAPP_DISPLAY = '+221 78 421 16 49'
+const DEFAULT_WHATSAPP = process.env.NEXT_PUBLIC_AMPA_WHATSAPP_NUMBER || '221784211649'
+
+function formatWhatsAppDisplay(digits: string) {
+  // Numéro sénégalais : +221 78 421 16 49
+  if (/^221\d{9}$/.test(digits)) {
+    return `+221 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`
+  }
+  return `+${digits}`
+}
+
+// Liaisons « live » : configureWhatsApp() les met à jour avec le numéro réglé dans le back-office.
+export let AMPA_WHATSAPP_RAW = DEFAULT_WHATSAPP.replace(/\D/g, '')
+export let AMPA_WHATSAPP_DISPLAY = formatWhatsAppDisplay(AMPA_WHATSAPP_RAW)
+
+export function configureWhatsApp(number?: string) {
+  const digits = number?.replace(/\D/g, '')
+  if (!digits || digits === AMPA_WHATSAPP_RAW) return
+  AMPA_WHATSAPP_RAW = digits
+  AMPA_WHATSAPP_DISPLAY = formatWhatsAppDisplay(digits)
+}
 
 export function getWhatsAppUrl(message?: string) {
   const base = `https://wa.me/${AMPA_WHATSAPP_RAW}`

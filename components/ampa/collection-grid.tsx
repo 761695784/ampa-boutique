@@ -9,8 +9,10 @@ import { useStore } from './store-context'
 
 const SUBCOLLECTION_LABELS: Record<string, string> = {
   Toutes: 'Tout',
+  'deux-trois-pieces': 'Coupes Droites (2 & 3 Pièces)',
   croises: 'Croisés',
-  'deux-trois-pieces': '2 & 3 Pièces',
+  buste: 'Sur Buste Tailleur',
+  'col-mao-ceremonie': 'Col Mao',
   'smokings-gala': 'Smokings',
   'safari-sahelien': 'Safari',
   'manteaux-blazers': 'Manteaux',
@@ -47,7 +49,8 @@ export function CollectionGrid({
 
   const availableCuts = useMemo(() => {
     const tags = Array.from(new Set(activeProducts.map((p) => p.collectionTag).filter(Boolean)))
-    return ['Toutes', ...tags]
+    const hasBuste = activeProducts.some((p) => p.presentation === 'buste')
+    return ['Toutes', ...(hasBuste ? ['buste'] : []), ...tags]
   }, [activeProducts])
 
   const colors = [
@@ -68,7 +71,8 @@ export function CollectionGrid({
   const filtered = useMemo(() => {
     const list = activeProducts.filter(
       (p) =>
-        (cut === 'Toutes' || p.collectionTag === cut) &&
+        (cut === 'Toutes' ||
+          (cut === 'buste' ? p.presentation === 'buste' : p.collectionTag === cut)) &&
         (color === 'Toutes' || p.colors.some((c) => c.name === color)) &&
         (size === 'Toutes' || p.sizes.includes(size))
     )

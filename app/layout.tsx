@@ -1,8 +1,7 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, Cormorant_Garamond } from 'next/font/google'
 import { StoreProvider } from '@/components/ampa/store-context'
-import { getProducts } from '@/lib/products'
+import { getProducts, getSettings } from '@/lib/products'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -46,12 +45,13 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const products = await getProducts()
+  const [products, settings] = await Promise.all([getProducts(), getSettings()])
   return (
     <html lang="fr" className={`${jakarta.variable} ${cormorant.variable}`}>
       <body className="antialiased">
-        <StoreProvider initialProducts={products}>{children}</StoreProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        <StoreProvider initialProducts={products} settings={settings}>
+          {children}
+        </StoreProvider>
       </body>
     </html>
   )

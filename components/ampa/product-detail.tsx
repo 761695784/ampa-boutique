@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Sparkles,
   ShoppingBag,
@@ -14,14 +14,22 @@ import {
   Heart,
   Ruler,
   Camera,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import type { Product } from '@/lib/products'
+import { formatPrice, AMPA_WHATSAPP_DISPLAY, getWhatsAppUrl } from '@/lib/products'
+import { buildProductViews } from '@/lib/gallery-views'
 import {
-  defaultFormulas,
-  formatPrice,
-  AMPA_WHATSAPP_DISPLAY,
-  getWhatsAppUrl,
-} from '@/lib/products'
+  availabilityLabel,
+  colorKey,
+  findVariant,
+  isOrderable,
+  lowestPrice,
+  mainFormula,
+  orderableFormulas,
+  sizeOptions,
+} from '@/lib/catalog'
 import { useStore } from './store-context'
 import { ProductCard } from './product-card'
 import { VirtualTryOn } from './virtual-tryon'
@@ -38,56 +46,110 @@ export function ProductDetail({
   const { addToCart, sizeProfile, setSizeModalOpen, wishlist, toggleWishlist, allProducts } = useStore()
 
   const [colorIndex, setColorIndex] = useState(0)
+  const [viewIndex, setViewIndex] = useState(0)
+  const detailTrackRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState('')
-  const availableFormulas = product.formulas?.length ? product.formulas : defaultFormulas
-  const [selectedFormulaId, setSelectedFormulaId] = useState(availableFormulas[0].id)
+  const color = product.colors[colorIndex] ?? product.colors[0]
+  const views = useMemo(() => buildProductViews(product, color), [product, color])
+  const colorId = colorKey(color)
+  const availableFormulas = orderableFormulas(product, colorId)
+  const defaultFormulaId = mainFormula(product)?.id ?? availableFormulas[0]?.id ?? ''
+  const [selectedFormulaId, setSelectedFormulaId] = useState(defaultFormulaId)
   const [hemRequested, setHemRequested] = useState(false)
   const [hemLengthCm, setHemLengthCm] = useState('')
   const [showPreview, setShowPreview] = useState(false)
   const [showInlineTryOn, setShowInlineTryOn] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [pageUrl, setPageUrl] = useState(product.url ?? '')
+
+  // Si la formule choisie n'existe pas pour ce coloris, on revient sur la première disponible.
+  const activeFormula =
+    availableFormulas.find((f) => f.id === selectedFormulaId) ??
+    availableFormulas.find((f) => f.id === defaultFormulaId) ??
+    availableFormulas[0]
+  const formulaId = activeFormula?.id ?? ''
+  const sizes = sizeOptions(product, colorId, formulaId)
+  const variant = size ? findVariant(product, colorId, formulaId, size) : undefined
+  const canOrder = isOrderable(variant)
+  const startingPrice = lowestPrice(product, { color: colorId, formula: formulaId })
 
   useEffect(() => {
-    if (!size && sizeProfile?.recommendedSize && product.sizes.includes(sizeProfile.recommendedSize)) {
-      setSize(sizeProfile.recommendedSize)
+    if (!pageUrl) setPageUrl(window.location.origin + window.location.pathname)
+  }, [pageUrl])
+
+  useEffect(() => {
+    const recommended = sizeProfile?.recommendedSize
+    if (!size && recommended && sizes.some((o) => o.size === recommended && o.orderable)) {
+      setSize(recommended)
     }
     if (!hemLengthCm && sizeProfile?.inseamCm) {
       setHemLengthCm(String(sizeProfile.inseamCm))
     }
-  }, [sizeProfile, product.sizes, size, hemLengthCm])
+  }, [sizeProfile, sizes, size, hemLengthCm])
 
-  const color = product.colors[colorIndex] ?? product.colors[0]
   const image = color?.image ?? product.image
-  const activeFormula =
-    availableFormulas.find((f) => f.id === selectedFormulaId) ?? availableFormulas[0]
-
-  const basePrice = product.price ?? 85000
   const hemFee = hemRequested ? 3000 : 0
-  const unitTotal = basePrice + activeFormula.priceDelta + hemFee
+  const unitTotal = canOrder ? variant.price + hemFee : null
   const isWished = wishlist.includes(product.slug)
+  const variantStatus = variant ? availabilityLabel(variant.availability, product.onOrderDelay) : null
 
   const message = [
-    `Bonjour *AMPA Boutique Dakar* (${AMPA_WHATSAPP_DISPLAY}), je souhaite commander / vérifier la disponibilité de :`,
-    `• Modèle : *${product.name}* (${product.reference})`,
+    `Bonjour *AMPA Boutique* (${AMPA_WHATSAPP_DISPLAY}), je souhaite commander :`,
+    `• Modèle : *${product.name}*`,
+    `• Référence : ${product.reference}`,
     `• Coloris : ${color.name}`,
-    `• Taille : *${size || (sizeProfile ? `${sizeProfile.recommendedSize} (recommandée)` : 'à préciser')}*`,
-    `• Formule : ${activeFormula.label}`,
-    hemRequested
-      ? `• Retouche Ourlet Express : Oui (${hemLengthCm ? `${hemLengthCm} cm` : 'à ajuster par le maître tailleur'})`
-      : `• Ourlet : Standard (livré avec réserve d'ourlet)`,
-    `• Total estimé : *${formatPrice(unitTotal)}*`,
+    `• Formule : ${activeFormula?.label ?? '—'}`,
+    `• Taille : *${size || 'à préciser'}*`,
+    `• Prix affiché : *${formatPrice(variant?.price ?? null) ?? 'à confirmer'}*`,
+    `• Disponibilité : ${variantStatus ?? 'à confirmer'}`,
+    ...(product.unhemmedNote !== false
+      ? [
+          hemRequested
+            ? `• Retouche ourlet : Oui (${hemLengthCm ? `${hemLengthCm} cm` : 'à ajuster avec le tailleur'}, +${formatPrice(hemFee)})`
+            : `• Ourlet : standard (livré avec réserve d'ourlet)`,
+        ]
+      : []),
+    ...(unitTotal !== null && hemFee ? [`• Total estimé : *${formatPrice(unitTotal)}*`] : []),
+    ...(pageUrl ? [`• Lien : ${pageUrl}`] : []),
   ].join('\n')
 
   const waLink = getWhatsAppUrl(message)
 
-  const handleAddToCart = () => {
-    const finalSize =
-      size ||
-      (sizeProfile && product.sizes.includes(sizeProfile.recommendedSize)
-        ? sizeProfile.recommendedSize
-        : product.sizes[Math.floor(product.sizes.length / 2)] || '50')
-    if (!size) setSize(finalSize)
+  const selectColor = (idx: number) => {
+    setColorIndex(idx)
+    setViewIndex(0)
+    if (detailTrackRef.current) {
+      detailTrackRef.current.scrollTo({ left: 0, behavior: 'instant' as ScrollBehavior })
+    }
+    const next = product.colors[idx]
+    if (!next) return
+    const nextFormulas = orderableFormulas(product, colorKey(next))
+    if (!nextFormulas.some((f) => f.id === formulaId)) {
+      setSelectedFormulaId(nextFormulas[0]?.id ?? '')
+    }
+  }
 
+  const goToDetailView = (nextIdx: number) => {
+    const wrapped = (nextIdx + views.length) % views.length
+    setViewIndex(wrapped)
+    if (detailTrackRef.current) {
+      detailTrackRef.current.scrollTo({
+        left: wrapped * detailTrackRef.current.clientWidth,
+        behavior: 'smooth',
+      })
+    }
+  }
+
+  const handleDetailScroll = () => {
+    if (!detailTrackRef.current || detailTrackRef.current.clientWidth === 0) return
+    const idx = Math.round(detailTrackRef.current.scrollLeft / detailTrackRef.current.clientWidth)
+    if (idx !== viewIndex && idx >= 0 && idx < views.length) {
+      setViewIndex(idx)
+    }
+  }
+
+  const handleAddToCart = () => {
+    if (!canOrder || !activeFormula || unitTotal === null) return
     addToCart({
       slug: product.slug,
       name: product.name,
@@ -95,7 +157,7 @@ export function ProductDetail({
       image,
       colorName: color.name,
       colorHex: color.hex,
-      size: finalSize,
+      size,
       formulaLabel: activeFormula.label,
       unitPrice: unitTotal,
       hemRequested,
@@ -117,21 +179,63 @@ export function ProductDetail({
       </div>
 
       <div className="product-layout">
-        {/* Left: Product Gallery */}
+        {/* Left: Scrollable Multi-Angle & Detail Product Gallery */}
         <div className="product-gallery">
           <div className="detail-image">
-            <Image
-              key={image}
-              src={image}
-              alt={`${product.name} — ${color.name}`}
-              fill
-              priority
-              sizes="(max-width: 900px) 100vw, 55vw"
-            />
+            <div
+              ref={detailTrackRef}
+              className="detail-carousel-track"
+              onScroll={handleDetailScroll}
+            >
+              {views.map((v, i) => (
+                <div key={v.id} className="detail-carousel-slide">
+                  <div
+                    className="zoom-frame-inner"
+                    style={{
+                      transform: v.scale > 1 ? `scale(${v.scale})` : undefined,
+                      transformOrigin: v.origin,
+                    }}
+                  >
+                    <Image
+                      src={v.src}
+                      alt={`${product.name} — ${color.name} (${v.label})`}
+                      fill
+                      priority={i === 0}
+                      sizes="(max-width: 900px) 100vw, 55vw"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div className="detail-badges-overlay">
               {product.badge && <span className="detail-badge-primary">{product.badge}</span>}
-              {product.fabric && <span className="detail-badge-fabric">{product.fabric}</span>}
+              <span className="detail-badge-fabric">
+                {views[viewIndex]?.label || product.fabric}
+              </span>
             </div>
+
+            {views.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="detail-carousel-arrow prev"
+                  onClick={() => goToDetailView(viewIndex - 1)}
+                  aria-label="Angle précédent"
+                >
+                  <ChevronLeft size={20} />
+                </button>
+                <button
+                  type="button"
+                  className="detail-carousel-arrow next"
+                  onClick={() => goToDetailView(viewIndex + 1)}
+                  aria-label="Angle suivant"
+                >
+                  <ChevronRight size={20} />
+                </button>
+              </>
+            )}
+
             <button
               type="button"
               onClick={() => toggleWishlist(product.slug)}
@@ -142,12 +246,42 @@ export function ProductDetail({
             </button>
           </div>
 
+          {/* Angle & Detail Scroller Strip */}
+          {views.length > 1 && (
+            <div className="detail-angles-strip" role="tablist" aria-label="Angles et détails du costume">
+              {views.map((v, idx) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={viewIndex === idx}
+                  onClick={() => goToDetailView(idx)}
+                  className={`detail-angle-btn ${viewIndex === idx ? 'active' : ''}`}
+                >
+                  <div className="detail-angle-thumb">
+                    <div
+                      className="zoom-frame-inner"
+                      style={{
+                        transform: v.scale > 1 ? `scale(${v.scale})` : undefined,
+                        transformOrigin: v.origin,
+                      }}
+                    >
+                      <Image src={v.src} alt={v.label} fill sizes="80px" />
+                    </div>
+                  </div>
+                  <span>{v.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Colorway Thumbnails */}
           <div className="detail-thumbs-row">
             {product.colors.map((c, idx) => (
               <button
-                key={c.name}
+                key={colorKey(c)}
                 type="button"
-                onClick={() => setColorIndex(idx)}
+                onClick={() => selectColor(idx)}
                 className={`detail-thumb-card ${colorIndex === idx ? 'active' : ''}`}
               >
                 <div className="detail-thumb-img">
@@ -219,15 +353,20 @@ export function ProductDetail({
           {product.subtitle && <p className="detail-subtitle">{product.subtitle}</p>}
 
           <div className="detail-price-box">
-            <strong className="detail-price">{formatPrice(unitTotal)}</strong>
-            {product.compareAtPrice && (
-              <span className="detail-compare-price">
-                {formatPrice(product.compareAtPrice + activeFormula.priceDelta)}
+            <strong className="detail-price">
+              {canOrder
+                ? formatPrice(variant.price)
+                : startingPrice !== null
+                  ? `dès ${formatPrice(startingPrice)}`
+                  : 'Prix sur demande'}
+            </strong>
+            {variant ? (
+              <span className={`detail-stock-badge ${variant.availability}`}>
+                {variant.availability === 'in_stock' && <Check size={12} />} {variantStatus}
               </span>
+            ) : (
+              <span className="detail-stock-badge pending">Choisissez votre taille</span>
             )}
-            <span className="detail-stock-badge">
-              <Check size={12} /> En stock à Dakar
-            </span>
           </div>
 
           <p className="detail-description">{product.description}</p>
@@ -245,7 +384,7 @@ export function ProductDetail({
                   type="button"
                   aria-label={`Choisir le coloris ${option.name}`}
                   aria-pressed={colorIndex === i}
-                  onClick={() => setColorIndex(i)}
+                  onClick={() => selectColor(i)}
                   className={colorIndex === i ? 'selected' : ''}
                   style={{ '--swatch': option.hex } as React.CSSProperties}
                   title={option.name}
@@ -254,10 +393,38 @@ export function ProductDetail({
             </div>
           </div>
 
+          {/* Formula Selector */}
+          <div className="selection-block">
+            <div className="selection-title">
+              <span>2. Formule</span>
+              <strong>{activeFormula?.label ?? '—'}</strong>
+            </div>
+            <div className="formula-cards-list">
+              {availableFormulas.map((f) => {
+                const from = lowestPrice(product, { color: colorId, formula: f.id })
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={formulaId === f.id}
+                    onClick={() => setSelectedFormulaId(f.id)}
+                    className={`formula-card-option ${formulaId === f.id ? 'selected' : ''}`}
+                  >
+                    <div className="formula-card-top">
+                      <strong>{f.label}</strong>
+                      <span>{from !== null ? `dès ${formatPrice(from)}` : ''}</span>
+                    </div>
+                    {f.description && <p>{f.description}</p>}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
           {/* Size Selector (No duplicate size banners) */}
           <div className="selection-block">
             <div className="selection-title">
-              <span>2. Taille</span>
+              <span>3. Taille</span>
               <div className="selection-title-actions">
                 <button
                   type="button"
@@ -280,53 +447,35 @@ export function ProductDetail({
             </div>
 
             <div className="size-options">
-              {product.sizes.map((s) => {
-                const isRec = sizeProfile?.recommendedSize === s
+              {sizes.map((o) => {
+                const isRec = sizeProfile?.recommendedSize === o.size
+                const label = availabilityLabel(o.variant.availability, product.onOrderDelay)
                 return (
                   <button
-                    key={s}
+                    key={o.size}
                     type="button"
-                    aria-pressed={size === s}
-                    className={`${size === s ? 'selected' : ''} ${isRec ? 'recommended-ring' : ''}`}
-                    onClick={() => setSize(s)}
+                    disabled={!o.orderable}
+                    aria-pressed={size === o.size}
+                    title={o.orderable ? `${o.size} · ${label} · ${formatPrice(o.variant.price)}` : `${o.size} · Indisponible`}
+                    className={`${size === o.size ? 'selected' : ''} ${isRec ? 'recommended-ring' : ''} ${o.orderable ? o.variant.availability : 'unavailable'}`}
+                    onClick={() => setSize(o.size)}
                   >
-                    <span>{s}</span>
+                    <span>{o.size}</span>
                     {isRec && <small className="size-rec-dot" title="Votre taille recommandée" />}
                   </button>
                 )
               })}
             </div>
+            {size && variant && !canOrder && (
+              <p className="selection-hint">
+                La taille {size} n&apos;est pas disponible dans cette formule. Choisissez une autre taille.
+              </p>
+            )}
             {!size && (
               <p className="selection-hint">
                 Sélectionnez votre taille ou lancez l&apos;<strong>Assistant Taille Morphologique</strong> pour calculer votre coupe idéale.
               </p>
             )}
-          </div>
-
-          {/* Formula / Pack Selector */}
-          <div className="selection-block">
-            <div className="selection-title">
-              <span>3. Formule &amp; Accompagnement</span>
-              <strong>{activeFormula.priceDelta > 0 ? `+${formatPrice(activeFormula.priceDelta)}` : 'Inclus'}</strong>
-            </div>
-            <div className="formula-cards-list">
-              {availableFormulas.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setSelectedFormulaId(f.id)}
-                  className={`formula-card-option ${selectedFormulaId === f.id ? 'selected' : ''}`}
-                >
-                  <div className="formula-card-top">
-                    <strong>{f.label}</strong>
-                    <span>
-                      {f.priceDelta === 0 ? 'Standard' : `+${formatPrice(f.priceDelta)}`}
-                    </span>
-                  </div>
-                  <p>{f.description}</p>
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Unhemmed Trousers & Express 30-Min Tailor Option */}
@@ -349,7 +498,7 @@ export function ProductDetail({
                   onChange={(e) => setHemRequested(e.target.checked)}
                 />
                 <span>
-                  Demander la retouche d&apos;ourlet avant ma livraison (+3 000 FCFA)
+                  Demander la retouche d&apos;ourlet avant ma livraison (+{formatPrice(3000)})
                 </span>
               </label>
 
@@ -371,18 +520,24 @@ export function ProductDetail({
 
           {/* Dual CTA Buttons: Cart + WhatsApp */}
           <div className="detail-cta-group">
-            <button type="button" className="primary-cart-button" onClick={handleAddToCart}>
+            <button
+              type="button"
+              className="primary-cart-button"
+              onClick={handleAddToCart}
+              disabled={!canOrder}
+            >
               <div className="btn-left">
                 <ShoppingBag size={18} />
-                <span>Ajouter au panier</span>
+                <span>{canOrder ? 'Ajouter au panier' : 'Choisissez votre taille'}</span>
               </div>
-              <strong>{formatPrice(unitTotal)}</strong>
+              {unitTotal !== null && <strong>{formatPrice(unitTotal)}</strong>}
             </button>
 
             <div className="secondary-wa-row">
               <a
-                className="wa-direct-button"
-                href={waLink}
+                className={`wa-direct-button ${canOrder ? '' : 'is-disabled'}`}
+                href={canOrder ? waLink : undefined}
+                aria-disabled={!canOrder}
                 target="_blank"
                 rel="noreferrer"
               >

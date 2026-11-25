@@ -225,7 +225,7 @@ function SearchModal() {
                     {product.reference} · {product.collectionLabel}
                   </small>
                   <strong>{product.name}</strong>
-                  <span>{formatPrice(product.price) ?? 'Prix sur demande'}</span>
+                  <span>{product.price !== null ? `dès ${formatPrice(product.price)}` : 'Prix sur demande'}</span>
                 </div>
               </Link>
             ))
