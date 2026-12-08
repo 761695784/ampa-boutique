@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Shell } from '@/components/ampa/site-shell'
 import { CollectionGrid } from '@/components/ampa/collection-grid'
-import { getCollection } from '@/lib/products'
+import { getServerCollection } from '@/lib/catalog-server'
 
 export const metadata: Metadata = {
   title: "Costumes Croisés, 2 & 3 Pièces Super 200's & Smokings à Dakar",
@@ -10,12 +10,14 @@ export const metadata: Metadata = {
     "Explorez la collection de costumes croisés « Le Diplomate », ensembles 2 et 3 pièces VIP en laine Super 200's et smokings de cérémonie chez AMPA Boutique à Dakar.",
 }
 
+export const dynamic = 'force-dynamic'
+
 export default async function CostumesPage({
   searchParams,
 }: {
   searchParams: Promise<{ couleur?: string; taille?: string; coupe?: string }>
 }) {
-  const [products, filters] = await Promise.all([getCollection('costumes'), searchParams])
+  const [products, filters] = await Promise.all([getServerCollection('costumes'), searchParams])
 
   const isSmokingsView = filters.coupe === 'smokings-gala'
 

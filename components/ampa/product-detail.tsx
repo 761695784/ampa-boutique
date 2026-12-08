@@ -16,8 +16,11 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Columns2,
+  ZoomIn,
+  X,
 } from 'lucide-react'
-import type { Product } from '@/lib/products'
+import type { CoatLengthCode, Product } from '@/lib/products'
 import { formatPrice, AMPA_WHATSAPP_DISPLAY, getWhatsAppUrl } from '@/lib/products'
 import { buildProductViews } from '@/lib/gallery-views'
 import {
@@ -34,21 +37,173 @@ import { useStore } from './store-context'
 import { ProductCard } from './product-card'
 import { VirtualTryOn } from './virtual-tryon'
 
+const COAT_LENGTH_META: Record<
+  CoatLengthCode,
+  { label: string; defaultCm: number; stopPercent: number; summary: string }
+> = {
+  'mi-cuisse': {
+    label: 'Longueur Mi-cuisse',
+    defaultCm: 88,
+    stopPercent: 54,
+    summary: 'Coupe urbaine dynamique qui couvre la veste de costume tout en gardant une grande liberté de pas.',
+  },
+  genou: {
+    label: 'Longueur Au genou',
+    defaultCm: 102,
+    stopPercent: 68,
+    summary: 'Proportion sartoriale classique : protège intégralement le costume avec une allure statutaire.',
+  },
+  'sous-genou': {
+    label: 'Longueur Sous le genou',
+    defaultCm: 114,
+    stopPercent: 78,
+    summary: 'Tombé long d’exception façon grand manteau d’apparat et voyages internationaux.',
+  },
+}
+
+function CoatLengthVisualizer({
+  coatLength = 'genou',
+  backLengthCm,
+  clientHeightCm,
+}: {
+  coatLength?: CoatLengthCode
+  backLengthCm?: number
+  clientHeightCm?: number
+}) {
+  const [simHeight, setSimHeight] = useState<number>(clientHeightCm || 178)
+  useEffect(() => {
+    if (clientHeightCm) setSimHeight(clientHeightCm)
+  }, [clientHeightCm])
+
+  const meta = COAT_LENGTH_META[coatLength] ?? COAT_LENGTH_META.genou
+  const lengthCm = backLengthCm || meta.defaultCm
+  // Plus la stature est grande, plus le manteau remonte légèrement sur la jambe.
+  const heightShift = Math.round(((178 - simHeight) / 10) * 3.5)
+  const hemPercent = Math.max(46, Math.min(84, meta.stopPercent + heightShift))
+
+  const tailoredNote =
+    simHeight >= 186
+      ? `Sur ${simHeight} cm, ce manteau (${lengthCm} cm) tombe élégamment juste au-dessus du genou.`
+      : simHeight <= 172
+        ? `Sur ${simHeight} cm, ce manteau (${lengthCm} cm) couvre généreusement le genou pour une silhouette élancée.`
+        : `Sur ${simHeight} cm, ce manteau (${lengthCm} cm) offre le tombé tailleur classique à hauteur du genou.`
+
+  return (
+    <div className="coat-length-card">
+      <div className="coat-length-head">
+        <div>
+          <span className="eyebrow">REPÈRE DE LONGUEUR &amp; TOMBÉ</span>
+          <strong>
+            {meta.label} · ~{lengthCm} cm (dos)
+          </strong>
+        </div>
+        <div className="coat-height-pills" role="group" aria-label="Simuler selon votre stature">
+          {[170, 178, 186].map((h) => (
+            <button
+              key={h}
+              type="button"
+              onClick={() => setSimHeight(h)}
+              className={simHeight === h ? 'active' : ''}
+            >
+              {h} cm
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="coat-length-body">
+        {/* Schéma silhouette gradué */}
+        <div className="coat-silhouette-diagram" aria-hidden="true">
+          <svg viewBox="0 0 110 200" className="coat-svg">
+            {/* Silhouette masculine minimaliste */}
+            <circle cx="55" cy="20" r="11" fill="#d9dfd9" />
+            <path
+              d="M36 40 C36 34, 74 34, 74 40 L80 96 L72 98 L68 62 L66 188 L57 188 L55 124 L53 188 L44 188 L42 62 L38 98 L30 96 Z"
+              fill="#dfe5df"
+            />
+            {/* Zone couverte par le manteau */}
+            <rect
+              x="33"
+              y="36"
+              width="44"
+              height={Math.round((hemPercent / 100) * 150)}
+              rx="8"
+              fill="rgba(14, 41, 30, 0.82)"
+            />
+            {/* Ligne de repère d'ourlet dorée */}
+            <line
+              x1="12"
+              y1={36 + Math.round((hemPercent / 100) * 150)}
+              x2="98"
+              y2={36 + Math.round((hemPercent / 100) * 150)}
+              stroke="#d4a853"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+          </svg>
+        </div>
+
+        <div className="coat-length-scale">
+          <div className="coat-markers-list">
+            <div className={`coat-marker-row ${coatLength === 'mi-cuisse' ? 'active' : ''}`}>
+              <span>Mi-cuisse</span>
+              <small>~86–90 cm</small>
+            </div>
+            <div className={`coat-marker-row ${coatLength === 'genou' ? 'active' : ''}`}>
+              <span>Hauteur genou</span>
+              <small>~98–104 cm</small>
+            </div>
+            <div className={`coat-marker-row ${coatLength === 'sous-genou' ? 'active' : ''}`}>
+              <span>Sous le genou</span>
+              <small>~110–118 cm</small>
+            </div>
+          </div>
+          <p className="coat-length-note">{tailoredNote}</p>
+          <p className="coat-length-sub">{meta.summary}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function ProductDetail({
   product,
   from,
+  initialColorKey,
+  initialSize,
   relatedProducts = [],
 }: {
   product: Product
   from?: string
+  initialColorKey?: string
+  initialSize?: string
   relatedProducts?: Product[]
 }) {
   const { addToCart, sizeProfile, setSizeModalOpen, wishlist, toggleWishlist, allProducts } = useStore()
 
-  const [colorIndex, setColorIndex] = useState(0)
+  const resolvedInitialColorIdx = useMemo(() => {
+    if (!initialColorKey) return 0
+    const idx = product.colors.findIndex(
+      (c) => colorKey(c) === initialColorKey || c.name.toLowerCase() === initialColorKey.toLowerCase()
+    )
+    return idx >= 0 ? idx : 0
+  }, [product.colors, initialColorKey])
+
+  const [colorIndex, setColorIndex] = useState(resolvedInitialColorIdx)
   const [viewIndex, setViewIndex] = useState(0)
   const detailTrackRef = useRef<HTMLDivElement | null>(null)
-  const [size, setSize] = useState('')
+  const [size, setSize] = useState(initialSize || '')
+
+  // Loupe interactive tissu ×2.2
+  const [loupeActive, setLoupeActive] = useState(false)
+  const [loupePos, setLoupePos] = useState({ x: 50, y: 38 })
+
+  // Comparateur 2 coloris sans perdre la taille choisie
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [compareSecondIdx, setCompareSecondIdx] = useState(() =>
+    product.colors.length > 1 ? (resolvedInitialColorIdx === 0 ? 1 : 0) : 0
+  )
+
   const color = product.colors[colorIndex] ?? product.colors[0]
   const views = useMemo(() => buildProductViews(product, color), [product, color])
   const colorId = colorKey(color)
@@ -92,6 +247,7 @@ export function ProductDetail({
   const unitTotal = canOrder ? variant.price + hemFee : null
   const isWished = wishlist.includes(product.slug)
   const variantStatus = variant ? availabilityLabel(variant.availability, product.onOrderDelay) : null
+  const isCoat = product.collectionTag === 'manteaux-blazers' || Boolean(product.coatLength)
 
   const message = [
     `Bonjour *AMPA Boutique* (${AMPA_WHATSAPP_DISPLAY}), je souhaite commander :`,
@@ -118,8 +274,12 @@ export function ProductDetail({
   const selectColor = (idx: number) => {
     setColorIndex(idx)
     setViewIndex(0)
+    setLoupeActive(false)
     if (detailTrackRef.current) {
       detailTrackRef.current.scrollTo({ left: 0, behavior: 'instant' as ScrollBehavior })
+    }
+    if (compareSecondIdx === idx && product.colors.length > 1) {
+      setCompareSecondIdx((idx + 1) % product.colors.length)
     }
     const next = product.colors[idx]
     if (!next) return
@@ -132,6 +292,7 @@ export function ProductDetail({
   const goToDetailView = (nextIdx: number) => {
     const wrapped = (nextIdx + views.length) % views.length
     setViewIndex(wrapped)
+    setLoupeActive(false)
     if (detailTrackRef.current) {
       detailTrackRef.current.scrollTo({
         left: wrapped * detailTrackRef.current.clientWidth,
@@ -146,6 +307,14 @@ export function ProductDetail({
     if (idx !== viewIndex && idx >= 0 && idx < views.length) {
       setViewIndex(idx)
     }
+  }
+
+  const handleLoupePointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!loupeActive) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100))
+    const y = Math.max(5, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100))
+    setLoupePos({ x, y })
   }
 
   const handleAddToCart = () => {
@@ -166,6 +335,15 @@ export function ProductDetail({
     })
   }
 
+  // Données calculées pour le comparateur 2 coloris (taille & formule verrouillées)
+  const compareColorA = color
+  const compareColorB =
+    product.colors[compareSecondIdx] ?? product.colors.find((_, i) => i !== colorIndex) ?? color
+  const compareVariantA = size ? findVariant(product, colorKey(compareColorA), formulaId, size) : undefined
+  const compareVariantB = size ? findVariant(product, colorKey(compareColorB), formulaId, size) : undefined
+  const compareFromA = lowestPrice(product, { color: colorKey(compareColorA), formula: formulaId })
+  const compareFromB = lowestPrice(product, { color: colorKey(compareColorB), formula: formulaId })
+
   return (
     <main className="product-page">
       <div className="breadcrumbs">
@@ -179,43 +357,45 @@ export function ProductDetail({
       </div>
 
       <div className="product-layout">
-        {/* Left: Scrollable Multi-Angle & Detail Product Gallery */}
+        {/* Left: Scrollable Multi-Angle & Interactive Fabric Loupe Gallery */}
         <div className="product-gallery">
-          <div className="detail-image">
+          <div
+            className={`detail-image ${loupeActive ? 'loupe-active' : ''}`}
+            onPointerMove={handleLoupePointer}
+            onPointerDown={handleLoupePointer}
+          >
             <div
               ref={detailTrackRef}
               className="detail-carousel-track"
               onScroll={handleDetailScroll}
             >
-              {views.map((v, i) => (
-                <div key={v.id} className="detail-carousel-slide">
-                  <div
-                    className="zoom-frame-inner"
-                    style={{
-                      transform: v.scale > 1 ? `scale(${v.scale})` : undefined,
-                      transformOrigin: v.origin,
-                    }}
-                  >
-                    <Image
-                      src={v.src}
-                      alt={`${product.name} — ${color.name} (${v.label})`}
-                      fill
-                      priority={i === 0}
-                      sizes="(max-width: 900px) 100vw, 55vw"
-                    />
+              {views.map((v, i) => {
+                const useLoupe = loupeActive && i === viewIndex
+                const scale = useLoupe ? 2.25 : v.scale
+                const origin = useLoupe ? `${loupePos.x}% ${loupePos.y}%` : v.origin
+                return (
+                  <div key={v.id} className="detail-carousel-slide">
+                    <div
+                      className="zoom-frame-inner"
+                      style={{
+                        transform: scale > 1 ? `scale(${scale})` : undefined,
+                        transformOrigin: origin,
+                      }}
+                    >
+                      <Image
+                        src={v.src}
+                        alt={`${product.name} — ${color.name} (${v.label})`}
+                        fill
+                        priority={i === 0}
+                        sizes="(max-width: 900px) 100vw, 55vw"
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
 
-            <div className="detail-badges-overlay">
-              {product.badge && <span className="detail-badge-primary">{product.badge}</span>}
-              <span className="detail-badge-fabric">
-                {views[viewIndex]?.label || product.fabric}
-              </span>
-            </div>
-
-            {views.length > 1 && (
+            {views.length > 1 && !loupeActive && (
               <>
                 <button
                   type="button"
@@ -235,20 +415,43 @@ export function ProductDetail({
                 </button>
               </>
             )}
+          </div>
 
-            <button
-              type="button"
-              onClick={() => toggleWishlist(product.slug)}
-              className={`detail-wishlist-btn ${isWished ? 'active' : ''}`}
-              aria-label="Ajouter aux favoris"
-            >
-              <Heart size={18} fill={isWished ? 'currentColor' : 'none'} />
-            </button>
+          {/* Dedicated Clean Toolbar Below Photo (Never Covers Face or Suit) */}
+          <div className="detail-gallery-bar">
+            <div className="detail-gallery-bar-left">
+              {product.badge && <span className="detail-badge-primary">{product.badge}</span>}
+              <span className="detail-view-label">
+                {loupeActive ? 'Loupe Tissu ×2.2 · Glissez sur le tissu' : views[viewIndex]?.label || product.fabric}
+              </span>
+            </div>
+
+            <div className="detail-gallery-bar-right">
+              <button
+                type="button"
+                onClick={() => setLoupeActive((v) => !v)}
+                className={`detail-tool-pill ${loupeActive ? 'active' : ''}`}
+                aria-pressed={loupeActive}
+                title="Inspecter le tissage et les revers de près"
+              >
+                <ZoomIn size={14} />
+                <span>{loupeActive ? 'Quitter' : 'Loupe tissu'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product.slug)}
+                className={`detail-wishlist-btn-inline ${isWished ? 'active' : ''}`}
+                aria-label="Ajouter aux favoris"
+              >
+                <Heart size={16} fill={isWished ? 'currentColor' : 'none'} />
+              </button>
+            </div>
           </div>
 
           {/* Angle & Detail Scroller Strip */}
           {views.length > 1 && (
-            <div className="detail-angles-strip" role="tablist" aria-label="Angles et détails du costume">
+            <div className="detail-angles-strip" role="tablist" aria-label="Angles et détails du vêtement">
               {views.map((v, idx) => (
                 <button
                   key={v.id}
@@ -276,33 +479,44 @@ export function ProductDetail({
           )}
 
           {/* Colorway Thumbnails */}
-          <div className="detail-thumbs-row">
-            {product.colors.map((c, idx) => (
-              <button
-                key={colorKey(c)}
-                type="button"
-                onClick={() => selectColor(idx)}
-                className={`detail-thumb-card ${colorIndex === idx ? 'active' : ''}`}
-              >
-                <div className="detail-thumb-img">
-                  <Image src={c.image || product.image} alt={c.name} fill sizes="100px" />
-                </div>
-                <span>{c.name}</span>
-              </button>
-            ))}
-          </div>
+          {product.colors.length > 1 && (
+            <div className="detail-thumbs-row">
+              {product.colors.map((c, idx) => (
+                <button
+                  key={colorKey(c)}
+                  type="button"
+                  onClick={() => selectColor(idx)}
+                  className={`detail-thumb-card ${colorIndex === idx ? 'active' : ''}`}
+                >
+                  <div className="detail-thumb-img">
+                    <Image src={c.image || product.image} alt={c.name} fill sizes="100px" />
+                  </div>
+                  <span>{c.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <p className="gallery-caption">
             <span>MAISON AMPA DAKAR · RÉF. {product.reference}</span>
             <span>COLORIS : {color.name.toUpperCase()}</span>
           </p>
 
+          {/* Repère visuel de longueur pour les manteaux */}
+          {isCoat && (
+            <CoatLengthVisualizer
+              coatLength={product.coatLength || 'genou'}
+              backLengthCm={product.backLengthCm}
+              clientHeightCm={sizeProfile?.heightCm}
+            />
+          )}
+
           {/* Virtual Try-On Banner right under the gallery */}
           {product.collectionTag !== 'chemises-accessoires' && (
             <div className="detail-tryon-callout">
               <div>
                 <span className="eyebrow">CABINE D&apos;ESSAYAGE VIRTUEL</span>
-                <strong>Ce costume vous va-t-il ? Testez-le avec votre photo !</strong>
+                <strong>Cette pièce vous va-t-elle ? Testez-la sur votre photo.</strong>
                 <p>
                   Importez votre portrait ou prenez un selfie pour visualiser « {product.name} » sur vous avant de commander.
                 </p>
@@ -371,16 +585,30 @@ export function ProductDetail({
 
           <p className="detail-description">{product.description}</p>
 
-          {/* Color Selector */}
+          {/* Color Selector + Side-by-Side Comparator */}
           <div className="selection-block">
             <div className="selection-title">
               <span>1. Nuance choisie</span>
-              <strong>{color.name}</strong>
+              <div className="selection-title-actions">
+                <strong>{color.name}</strong>
+                {product.colors.length >= 2 && (
+                  <button
+                    type="button"
+                    className={`inline-compare-btn ${compareOpen ? 'active' : ''}`}
+                    onClick={() => setCompareOpen((v) => !v)}
+                    aria-expanded={compareOpen}
+                  >
+                    <Columns2 size={13} />
+                    <span>{compareOpen ? 'Fermer' : 'Comparer 2 coloris'}</span>
+                  </button>
+                )}
+              </div>
             </div>
+
             <div className="color-options">
               {product.colors.map((option, i) => (
                 <button
-                  key={option.name}
+                  key={colorKey(option)}
                   type="button"
                   aria-label={`Choisir le coloris ${option.name}`}
                   aria-pressed={colorIndex === i}
@@ -391,6 +619,111 @@ export function ProductDetail({
                 />
               ))}
             </div>
+
+            {/* Side-by-Side Color Comparator preserving selected Size & Formula */}
+            {compareOpen && product.colors.length >= 2 && (
+              <div className="color-compare-drawer" role="region" aria-label="Comparateur de deux coloris">
+                <div className="color-compare-header">
+                  <div>
+                    <small>COMPARAISON CÔTE À CÔTE</small>
+                    <strong>
+                      {size
+                        ? `Taille ${size} conservée · ${activeFormula?.label ?? ''}`
+                        : 'Sélectionnez aussi votre taille ci-dessous pour comparer les stocks exacts'}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCompareOpen(false)}
+                    aria-label="Fermer le comparateur"
+                    className="color-compare-close"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+
+                <div className="color-compare-grid">
+                  {/* Colonne A : Coloris actif */}
+                  <div className="color-compare-col is-active">
+                    <div className="color-compare-photo">
+                      <Image
+                        src={compareColorA.image || product.image}
+                        alt={compareColorA.name}
+                        fill
+                        sizes="(max-width: 780px) 45vw, 220px"
+                      />
+                      <span className="compare-pill-selected">Sélectionné</span>
+                    </div>
+                    <div className="color-compare-meta">
+                      <div className="compare-color-title">
+                        <i style={{ backgroundColor: compareColorA.hex }} />
+                        <strong>{compareColorA.name}</strong>
+                      </div>
+                      <span className="compare-price">
+                        {compareVariantA && isOrderable(compareVariantA)
+                          ? formatPrice(compareVariantA.price)
+                          : compareFromA !== null
+                            ? `dès ${formatPrice(compareFromA)}`
+                            : 'Sur demande'}
+                      </span>
+                      {size && compareVariantA && (
+                        <span className={`detail-stock-badge ${compareVariantA.availability}`}>
+                          {availabilityLabel(compareVariantA.availability, product.onOrderDelay)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Colonne B : Coloris à comparer */}
+                  <div className="color-compare-col">
+                    <div className="color-compare-photo">
+                      <Image
+                        src={compareColorB.image || product.image}
+                        alt={compareColorB.name}
+                        fill
+                        sizes="(max-width: 780px) 45vw, 220px"
+                      />
+                    </div>
+                    <div className="color-compare-meta">
+                      <select
+                        aria-label="Choisir le second coloris à comparer"
+                        value={compareSecondIdx}
+                        onChange={(e) => setCompareSecondIdx(Number(e.target.value))}
+                        className="compare-color-select"
+                      >
+                        {product.colors.map((opt, i) => (
+                          <option key={colorKey(opt)} value={i} disabled={i === colorIndex}>
+                            {opt.name}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="compare-price">
+                        {compareVariantB && isOrderable(compareVariantB)
+                          ? formatPrice(compareVariantB.price)
+                          : compareFromB !== null
+                            ? `dès ${formatPrice(compareFromB)}`
+                            : 'Sur demande'}
+                      </span>
+                      {size && compareVariantB && (
+                        <span className={`detail-stock-badge ${compareVariantB.availability}`}>
+                          {availabilityLabel(compareVariantB.availability, product.onOrderDelay)}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="compare-choose-btn"
+                        onClick={() => {
+                          selectColor(compareSecondIdx)
+                          setCompareOpen(false)
+                        }}
+                      >
+                        Choisir {compareColorB.name}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Formula Selector */}
@@ -401,7 +734,7 @@ export function ProductDetail({
             </div>
             <div className="formula-cards-list">
               {availableFormulas.map((f) => {
-                const from = lowestPrice(product, { color: colorId, formula: f.id })
+                const fromPriceForFormula = lowestPrice(product, { color: colorId, formula: f.id })
                 return (
                   <button
                     key={f.id}
@@ -412,7 +745,7 @@ export function ProductDetail({
                   >
                     <div className="formula-card-top">
                       <strong>{f.label}</strong>
-                      <span>{from !== null ? `dès ${formatPrice(from)}` : ''}</span>
+                      <span>{fromPriceForFormula !== null ? `dès ${formatPrice(fromPriceForFormula)}` : ''}</span>
                     </div>
                     {f.description && <p>{f.description}</p>}
                   </button>
@@ -421,7 +754,7 @@ export function ProductDetail({
             </div>
           </div>
 
-          {/* Size Selector (No duplicate size banners) */}
+          {/* Size Selector */}
           <div className="selection-block">
             <div className="selection-title">
               <span>3. Taille</span>
@@ -466,9 +799,13 @@ export function ProductDetail({
                 )
               })}
             </div>
+            <div className="size-legend-row">
+              <span><i className="legend-dot in_stock" /> Disponible à Dakar (24h)</span>
+              <span><i className="legend-dot on_order" /> Sur commande ({product.onOrderDelay || '10 à 15 j'})</span>
+            </div>
             {size && variant && !canOrder && (
               <p className="selection-hint">
-                La taille {size} n&apos;est pas disponible dans cette formule. Choisissez une autre taille.
+                La taille {size} n&apos;est pas disponible dans ce coloris/formule. Choisissez une autre taille ou comparez un autre coloris.
               </p>
             )}
             {!size && (

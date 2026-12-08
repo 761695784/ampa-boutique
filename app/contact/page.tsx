@@ -3,23 +3,15 @@ import { Shell } from '@/components/ampa/site-shell'
 import { ContactExperience } from '@/components/ampa/contact-experience'
 
 export const metadata: Metadata = {
-  title: 'Showroom Dakar, Suivi de Commande, Corporate Dress Plan & Cartes Cadeaux',
+  title: 'Conciergerie, Showroom Dakar, Suivi & Sur-Mesure',
   description:
-    'Suivez votre commande AMPA Boutique à Dakar, demandez un devis Corporate Dress Plan ou Cortège Mariage, créez une Carte Cadeau digitale ou contactez notre showroom.',
+    'Prenez rendez-vous au showroom AMPA Boutique à Dakar, suivez votre commande et votre retouche ourlet 30 min, simulez un devis Corporate ou Mariage, ou créez une Carte Cadeau digitale.',
 }
 
 export default function ContactPage() {
   return (
     <Shell>
-      <main className="info-page info-page-wide">
-        <header className="info-hero">
-          <p className="eyebrow">MAISON AMPA BOUTIQUE · DAKAR, SÉNÉGAL</p>
-          <h1>Conciergerie, Suivi &amp; Sur-Mesure.</h1>
-          <p>
-            Suivez l&apos;avancement de votre commande et de votre retouche en temps réel, configurez une offre Corporate Dress Plan ou Cortège Mariage, ou offrez une Carte Cadeau digitale.
-          </p>
-        </header>
-
+      <main className="concierge-page">
         <ContactExperience />
       </main>
     </Shell>

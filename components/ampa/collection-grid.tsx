@@ -37,8 +37,8 @@ export function CollectionGrid({
   const { sizeProfile, setSizeModalOpen, allProducts } = useStore()
 
   const activeProducts = useMemo(() => {
-    if (allProducts.length === 0) return products
-    const cat = categoryFilter ?? products[0]?.category
+    if (products.length > 0) return products
+    const cat = categoryFilter
     return cat ? allProducts.filter((p) => p.category === cat) : allProducts
   }, [allProducts, products, categoryFilter])
 

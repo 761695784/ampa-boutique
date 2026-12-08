@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Shell } from '@/components/ampa/site-shell'
 import { CollectionGrid } from '@/components/ampa/collection-grid'
-import { getCollection } from '@/lib/products'
+import { getServerCollection } from '@/lib/catalog-server'
 
 export const metadata: Metadata = {
   title: 'Costumes Safari Sahéliens, Manteaux & Coffrets Accessoires à Dakar',
@@ -10,12 +10,14 @@ export const metadata: Metadata = {
     "Découvrez les costumes Safari modernes en Super 200's infroissable, les manteaux longs en laine & cachemire et les coffrets chemises & cravates chez AMPA Boutique à Dakar.",
 }
 
+export const dynamic = 'force-dynamic'
+
 export default async function ManteauxPage({
   searchParams,
 }: {
   searchParams: Promise<{ couleur?: string; taille?: string; coupe?: string }>
 }) {
-  const [products, filters] = await Promise.all([getCollection('manteaux'), searchParams])
+  const [products, filters] = await Promise.all([getServerCollection('manteaux'), searchParams])
 
   return (
     <Shell>

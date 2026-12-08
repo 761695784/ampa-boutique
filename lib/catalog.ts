@@ -21,6 +21,10 @@ export type ProductVariant = {
   /** Prix en FCFA. null = prix pas encore validé par le vendeur. */
   price: number | null
   availability: VariantAvailability
+  /** Stock physique détenu à Dakar (piloté dans l'admin, facultatif). */
+  localStock?: number
+  /** Quantité catalogue fournisseur à la dernière synchro (interne admin). */
+  supplierQty?: number
 }
 
 type ColorLike = { id?: string; name: string }

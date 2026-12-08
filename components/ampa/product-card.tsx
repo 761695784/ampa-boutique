@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, Camera, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Product } from '@/lib/products'
 import { formatPrice } from '@/lib/products'
+import { colorKey } from '@/lib/catalog'
 import { buildProductViews } from '@/lib/gallery-views'
 
 export function ProductCard({ product, from }: { product: Product; from?: string }) {
@@ -15,7 +16,13 @@ export function ProductCard({ product, from }: { product: Product; from?: string
 
   const activeColor = product.colors[selectedColorIdx] ?? product.colors[0]
   const views = useMemo(() => buildProductViews(product, activeColor), [product, activeColor])
-  const productUrl = `/produit/${product.slug}${from ? `?from=${encodeURIComponent(from)}` : ''}`
+  const productUrl = useMemo(() => {
+    const params = new URLSearchParams()
+    if (from) params.set('from', from)
+    if (activeColor) params.set('coloris', colorKey(activeColor))
+    const qs = params.toString()
+    return `/produit/${product.slug}${qs ? `?${qs}` : ''}`
+  }, [product.slug, from, activeColor])
 
   useEffect(() => {
     setActiveSlideIdx(0)
@@ -49,6 +56,7 @@ export function ProductCard({ product, from }: { product: Product; from?: string
 
   return (
     <article className="product-card">
+      {/* Clean Unobstructed Garment Photography — Zero Text Badges Over the Suit */}
       <div className="product-photo-wrapper">
         <div
           ref={trackRef}
@@ -74,16 +82,6 @@ export function ProductCard({ product, from }: { product: Product; from?: string
             </Link>
           ))}
         </div>
-
-        {product.badge && (
-          <div className="product-badges-top">
-            <span className="product-badge-pill">{product.badge}</span>
-          </div>
-        )}
-
-        {activeSlideIdx > 0 && (
-          <span className="card-angle-tag">{views[activeSlideIdx]?.label}</span>
-        )}
 
         {views.length > 1 && (
           <>
@@ -117,26 +115,18 @@ export function ProductCard({ product, from }: { product: Product; from?: string
             </div>
           </>
         )}
-
-        {product.collectionTag !== 'chemises-accessoires' && (
-          <Link
-            href={`/essayage-virtuel?modele=${encodeURIComponent(product.slug)}`}
-            className="editorial-tryon-pill"
-            title="Essayer ce modèle sur votre photo"
-          >
-            <Camera size={13} />
-            <span>Essayer</span>
-          </Link>
-        )}
       </div>
 
+      {/* Crisp Typography & Controls Below the Photo */}
       <div className="product-card-body">
         <div className="product-meta-top">
-          <span className="product-collection-tag">{product.collectionLabel}</span>
+          <span className="product-collection-tag">
+            {product.badge ? product.badge : product.collectionLabel}
+          </span>
           <div className="swatches" role="group" aria-label="Choisir une nuance">
-            {product.colors.slice(0, 6).map((color, idx) => (
+            {product.colors.slice(0, 5).map((color, idx) => (
               <button
-                key={color.name}
+                key={colorKey(color)}
                 type="button"
                 title={color.name}
                 aria-label={color.name}
@@ -145,8 +135,8 @@ export function ProductCard({ product, from }: { product: Product; from?: string
                 style={{ backgroundColor: color.hex }}
               />
             ))}
-            {product.colors.length > 6 && (
-              <span className="swatch-more-count">+{product.colors.length - 6}</span>
+            {product.colors.length > 5 && (
+              <span className="swatch-more-count">+{product.colors.length - 5}</span>
             )}
           </div>
         </div>
@@ -159,10 +149,22 @@ export function ProductCard({ product, from }: { product: Product; from?: string
           <span className="product-price">
             {product.price !== null ? `dès ${formatPrice(product.price)}` : 'Sur demande'}
           </span>
-          <Link href={productUrl} className="product-discover-link">
-            <span>Découvrir</span>
-            <ArrowUpRight size={14} />
-          </Link>
+          <div className="product-card-footer-actions">
+            {product.collectionTag !== 'chemises-accessoires' && (
+              <Link
+                href={`/essayage-virtuel?modele=${encodeURIComponent(product.slug)}`}
+                className="product-card-tryon-icon"
+                title="Essayer ce modèle sur votre photo"
+                aria-label={`Essayer ${product.name} sur ma photo`}
+              >
+                <Camera size={14} />
+              </Link>
+            )}
+            <Link href={productUrl} className="product-discover-link">
+              <span>Voir</span>
+              <ArrowUpRight size={14} />
+            </Link>
+          </div>
         </div>
       </div>
     </article>

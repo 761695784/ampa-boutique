@@ -1,21 +1,38 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Check, Ruler, Sparkles, Scissors, MessageCircle, RotateCcw } from 'lucide-react'
+import {
+  Check,
+  Ruler,
+  Sparkles,
+  Scissors,
+  RotateCcw,
+  ArrowUpRight,
+  ShieldCheck,
+} from 'lucide-react'
 import {
   computeRecommendedSuitSize,
   AMPA_WHATSAPP_DISPLAY,
   getWhatsAppUrl,
 } from '@/lib/products'
 import { useStore } from './store-context'
+import { WhatsAppIcon } from './site-shell'
 
-const MORPHOLOGIES = [
-  { id: 'Mince', label: 'Mince', desc: 'Silhouette élancée, taille fine' },
-  { id: 'Équilibrée', label: 'Équilibrée', desc: 'Proportion standard épaules / taille' },
-  { id: 'Épaules larges', label: 'Épaules larges', desc: 'Carrure athlétique ou développée' },
-  { id: 'Ventre marqué', label: 'Ventre marqué', desc: 'Besoin d’aisance au boutonnage' },
-  { id: 'Forte carrure', label: 'Forte carrure', desc: 'Poitrine et épaules imposantes' },
-  { id: 'Très forte carrure', label: 'Très forte carrure', desc: 'Silhouette stature large' },
+type MorphoId =
+  | 'Mince'
+  | 'Équilibrée'
+  | 'Épaules larges'
+  | 'Ventre marqué'
+  | 'Forte carrure'
+  | 'Très forte carrure'
+
+const MORPHOLOGIES: { id: MorphoId; label: string; desc: string }[] = [
+  { id: 'Mince', label: 'Mince', desc: 'Ligne élancée, taille fine' },
+  { id: 'Équilibrée', label: 'Équilibrée', desc: 'Épaules & taille harmonieuses' },
+  { id: 'Épaules larges', label: 'Épaules larges', desc: 'Carrure athlétique marquée' },
+  { id: 'Ventre marqué', label: 'Ventre marqué', desc: 'Aisance au boutonnage' },
+  { id: 'Forte carrure', label: 'Forte carrure', desc: 'Torse & épaules développés' },
+  { id: 'Très forte carrure', label: 'Très forte carrure', desc: 'Stature large & ample' },
 ]
 
 const EASE_ZONES = ['Épaules', 'Poitrine', 'Ventre', 'Bras', 'Taille du pantalon']
@@ -31,8 +48,26 @@ const SIZE_CHART = [
   { size: '54', shirt: 'XL / 2XL', chest: '106 – 109 cm', waist: '97 – 102 cm', weight: '94 – 104 kg' },
   { size: '56', shirt: '2XL', chest: '110 – 114 cm', waist: '103 – 108 cm', weight: '104 – 114 kg' },
   { size: '58', shirt: '3XL', chest: '115 – 119 cm', waist: '109 – 114 cm', weight: '114 – 124 kg' },
-  { size: '60', shirt: '3XL+', chest: '120 – 125 cm', waist: '115 – 122 cm', weight: '124+ kg' },
+  { size: '60', shirt: '3XL+', chest: '120 – 124 cm', waist: '115 – 120 cm', weight: '124 – 132 kg' },
+  { size: '62', shirt: '4XL', chest: '125 – 130 cm', waist: '121 – 126 cm', weight: '132+ kg' },
 ]
+
+function MorphoSilhouetteIcon({ id }: { id: MorphoId }) {
+  const pathByMorpho: Record<MorphoId, string> = {
+    Mince: 'M13 10 C13 8, 27 8, 27 10 L26 24 L25 36 L15 36 L14 24 Z',
+    Équilibrée: 'M11 10 C11 7.5, 29 7.5, 29 10 L27 24 L26 36 L14 36 L13 24 Z',
+    'Épaules larges': 'M8 10 C8 7, 32 7, 32 10 L27 24 L25 36 L15 36 L13 24 Z',
+    'Ventre marqué': 'M11 10 C11 7.5, 29 7.5, 29 10 C31 18, 31 25, 28 36 L12 36 C9 25, 9 18, 11 10 Z',
+    'Forte carrure': 'M8 10 C8 7, 32 7, 32 10 L30 24 L28 36 L12 36 L10 24 Z',
+    'Très forte carrure': 'M6.5 10 C6.5 6.5, 33.5 6.5, 33.5 10 L32 25 L30 36 L10 36 L8 25 Z',
+  }
+  return (
+    <svg viewBox="0 0 40 40" className="sa-morpho-svg" aria-hidden="true">
+      <circle cx="20" cy="4.2" r="2.7" fill="currentColor" opacity="0.85" />
+      <path d={pathByMorpho[id]} fill="currentColor" opacity="0.92" />
+    </svg>
+  )
+}
 
 export function SizeAssistant({
   onSelectSize,
@@ -44,17 +79,19 @@ export function SizeAssistant({
   const { sizeProfile, saveSizeProfile, clearSizeProfile } = useStore()
 
   const [tab, setTab] = useState<'morpho' | 'tailleur' | 'grille'>('morpho')
-  const [knownSize, setKnownSize] = useState( 'unknown')
+  const [knownSize, setKnownSize] = useState('unknown')
   const [heightCm, setHeightCm] = useState(sizeProfile?.heightCm ?? 178)
   const [weightKg, setWeightKg] = useState(sizeProfile?.weightKg ?? 78)
   const [shirtSize, setShirtSize] = useState(sizeProfile?.shirtSize ?? 'L')
-  const [morphology, setMorphology] = useState(sizeProfile?.morphology ?? 'Équilibrée')
+  const [morphology, setMorphology] = useState<string>(sizeProfile?.morphology ?? 'Équilibrée')
   const [easeZone, setEaseZone] = useState(sizeProfile?.easeZone ?? 'Épaules')
   const [fitPreference, setFitPreference] = useState<'ajustee' | 'classique' | 'confort'>('classique')
 
   const [chestCm, setChestCm] = useState<string>(sizeProfile?.chestCm ? String(sizeProfile.chestCm) : '')
   const [waistCm, setWaistCm] = useState<string>(sizeProfile?.waistCm ? String(sizeProfile.waistCm) : '')
-  const [shoulderCm, setShoulderCm] = useState<string>(sizeProfile?.shoulderCm ? String(sizeProfile.shoulderCm) : '')
+  const [shoulderCm, setShoulderCm] = useState<string>(
+    sizeProfile?.shoulderCm ? String(sizeProfile.shoulderCm) : ''
+  )
   const [inseamCm, setInseamCm] = useState<string>(sizeProfile?.inseamCm ? String(sizeProfile.inseamCm) : '')
   const [savedNotice, setSavedNotice] = useState(false)
 
@@ -94,69 +131,69 @@ export function SizeAssistant({
     }
   }
 
-  const waMorphoMessage = `Bonjour AMPA Boutique Dakar (${AMPA_WHATSAPP_DISPLAY}),\nVoici mon profil de l'Assistant de Taille :\n• Taille recommandée : ${result.recommendedSize}${result.altSize ? ` (ou ${result.altSize})` : ''}\n• Stature : ${heightCm} cm / ${weightKg} kg\n• Chemise habituelle : ${shirtSize}\n• Morphologie : ${morphology} (Aisance : ${easeZone})${chestCm ? `\n• Tour de poitrine : ${chestCm} cm` : ''}${waistCm ? `\n• Tour de taille : ${waistCm} cm` : ''}${inseamCm ? `\n• Longueur ourlet pantalon : ${inseamCm} cm` : ''}\nPouvez-vous me confirmer la coupe idéale ?`
+  const waMorphoMessage = `Bonjour AMPA Boutique Dakar (${AMPA_WHATSAPP_DISPLAY}),\nVoici mon passeport de coupe :\n• Taille conseillée : *${result.recommendedSize}*${result.altSize ? ` (alternative ${result.altSize})` : ''}\n• Stature : ${heightCm} cm / ${weightKg} kg\n• Chemise habituelle : ${shirtSize}\n• Morphologie : ${morphology} (Aisance : ${easeZone})\n• Tombé souhaité : ${fitPreference}${chestCm ? `\n• Tour de poitrine : ${chestCm} cm` : ''}${waistCm ? `\n• Tour de taille : ${waistCm} cm` : ''}${inseamCm ? `\n• Longueur pantalon : ${inseamCm} cm` : ''}\nPouvez-vous me confirmer la coupe idéale ?`
   const waHref = getWhatsAppUrl(waMorphoMessage)
 
+  const heightPct = ((heightCm - 158) / (205 - 158)) * 100
+  const weightPct = ((weightKg - 50) / (135 - 50)) * 100
+  const ringCircumference = 2 * Math.PI * 22
+  const ringDashOffset = ringCircumference * (1 - result.confidence / 100)
+
   return (
-    <div className="size-assistant-box">
-      <div className="sa-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'morpho'}
-          className={`sa-tab ${tab === 'morpho' ? 'active' : ''}`}
-          onClick={() => setTab('morpho')}
-        >
-          <Sparkles size={15} />
-          <span>1. Morphologie</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'tailleur'}
-          className={`sa-tab ${tab === 'tailleur' ? 'active' : ''}`}
-          onClick={() => setTab('tailleur')}
-        >
-          <Scissors size={15} />
-          <span>2. Mesures (cm)</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'grille'}
-          className={`sa-tab ${tab === 'grille' ? 'active' : ''}`}
-          onClick={() => setTab('grille')}
-        >
-          <Ruler size={15} />
-          <span>3. Grille</span>
-        </button>
+    <div className={`sa-couture-shell ${compact ? 'is-compact' : ''}`}>
+      {/* Refined Segmented Pill Bar */}
+      <div className="sa-couture-top">
+        <div className="sa-couture-tabs" role="tablist" aria-label="Méthode de calcul">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'morpho'}
+            className={tab === 'morpho' ? 'active' : ''}
+            onClick={() => setTab('morpho')}
+          >
+            <Sparkles size={14} />
+            <span>Morphologie</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'tailleur'}
+            className={tab === 'tailleur' ? 'active' : ''}
+            onClick={() => setTab('tailleur')}
+          >
+            <Scissors size={14} />
+            <span>Mesures (cm)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'grille'}
+            className={tab === 'grille' ? 'active' : ''}
+            onClick={() => setTab('grille')}
+          >
+            <Ruler size={14} />
+            <span>Grille 44–62</span>
+          </button>
+        </div>
+
+        <span className="sa-couture-badge">
+          <ShieldCheck size={13} /> Calibration Maison AMPA
+        </span>
       </div>
 
-      <div className={`sa-grid ${compact ? 'sa-grid-compact' : ''}`}>
-        <div className="sa-controls">
+      <div className={`sa-couture-grid ${compact ? 'is-compact' : ''}`}>
+        {/* Left Atelier Controls */}
+        <div className="sa-couture-controls">
           {tab === 'morpho' && (
             <>
-              <div className="sa-field">
-                <label className="sa-label">Connaissez-vous déjà votre taille de costume ?</label>
-                <div className="sa-pills">
-                  {KNOWN_SIZES.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setKnownSize(s)}
-                      className={`sa-pill ${knownSize === s ? 'selected' : ''}`}
-                    >
-                      {s === 'unknown' ? 'Je ne sais pas' : s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="sa-sliders-row">
-                <div className="sa-slider-box">
-                  <div className="sa-slider-head">
-                    <span>Votre taille (hauteur)</span>
-                    <strong>{heightCm} cm</strong>
+              {/* Stature & Weight Tactile Sliders */}
+              <div className="sa-couture-sliders">
+                <div className="sa-couture-slider-card">
+                  <div className="sa-couture-slider-head">
+                    <span>Votre stature</span>
+                    <strong>
+                      {heightCm} <small>cm</small>
+                    </strong>
                   </div>
                   <input
                     type="range"
@@ -164,19 +201,24 @@ export function SizeAssistant({
                     max={205}
                     value={heightCm}
                     onChange={(e) => setHeightCm(Number(e.target.value))}
-                    className="sa-range"
+                    className="sa-couture-range"
+                    style={{ '--pct': `${heightPct}%` } as React.CSSProperties}
                   />
-                  <div className="sa-range-labels">
-                    <span>158 cm</span>
-                    <span>180 cm</span>
-                    <span>205 cm</span>
+                  <div className="sa-couture-ruler-ticks" aria-hidden="true">
+                    <span>158</span>
+                    <span>170</span>
+                    <span>180</span>
+                    <span>192</span>
+                    <span>205</span>
                   </div>
                 </div>
 
-                <div className="sa-slider-box">
-                  <div className="sa-slider-head">
-                    <span>Votre poids approximatif</span>
-                    <strong>{weightKg} kg</strong>
+                <div className="sa-couture-slider-card">
+                  <div className="sa-couture-slider-head">
+                    <span>Votre poids</span>
+                    <strong>
+                      {weightKg} <small>kg</small>
+                    </strong>
                   </div>
                   <input
                     type="range"
@@ -184,59 +226,92 @@ export function SizeAssistant({
                     max={135}
                     value={weightKg}
                     onChange={(e) => setWeightKg(Number(e.target.value))}
-                    className="sa-range"
+                    className="sa-couture-range"
+                    style={{ '--pct': `${weightPct}%` } as React.CSSProperties}
                   />
-                  <div className="sa-range-labels">
-                    <span>50 kg</span>
-                    <span>85 kg</span>
-                    <span>135 kg</span>
+                  <div className="sa-couture-ruler-ticks" aria-hidden="true">
+                    <span>50</span>
+                    <span>70</span>
+                    <span>90</span>
+                    <span>110</span>
+                    <span>135</span>
                   </div>
                 </div>
               </div>
 
-              <div className="sa-field">
-                <label className="sa-label">Taille de chemise habituelle (haut du corps)</label>
-                <div className="sa-pills">
-                  {SHIRT_SIZES.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setShirtSize(s)}
-                      className={`sa-pill ${shirtSize === s ? 'selected' : ''}`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="sa-field">
-                <label className="sa-label">Votre silhouette / morphologie</label>
-                <div className="sa-morpho-grid">
+              {/* Visual Silhouette Selector */}
+              <div className="sa-couture-block">
+                <label className="sa-couture-label">Votre silhouette</label>
+                <div className="sa-couture-morpho-grid">
                   {MORPHOLOGIES.map((m) => (
                     <button
                       key={m.id}
                       type="button"
                       onClick={() => setMorphology(m.id)}
-                      className={`sa-morpho-card ${morphology === m.id ? 'selected' : ''}`}
+                      className={`sa-couture-morpho-card ${morphology === m.id ? 'active' : ''}`}
                     >
-                      <strong>{m.label}</strong>
-                      <small>{m.desc}</small>
+                      <span className="sa-morpho-icon-wrap">
+                        <MorphoSilhouetteIcon id={m.id} />
+                      </span>
+                      <div className="sa-morpho-copy">
+                        <strong>{m.label}</strong>
+                        <small>{m.desc}</small>
+                      </div>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="sa-field-split">
-                <div className="sa-field">
-                  <label className="sa-label">Zone nécessitant le plus d&apos;aisance</label>
-                  <div className="sa-pills">
+              {/* Shirt Size + Fit Preference */}
+              <div className="sa-couture-split">
+                <div className="sa-couture-block">
+                  <label className="sa-couture-label">Chemise habituelle</label>
+                  <div className="sa-couture-pills">
+                    {SHIRT_SIZES.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setShirtSize(s)}
+                        className={`sa-couture-pill ${shirtSize === s ? 'active' : ''}`}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sa-couture-block">
+                  <label className="sa-couture-label">Tombé souhaité</label>
+                  <div className="sa-couture-pills">
+                    {[
+                      { id: 'ajustee', label: 'Ajusté' },
+                      { id: 'classique', label: 'Classique' },
+                      { id: 'confort', label: 'Confort' },
+                    ].map((fp) => (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        onClick={() => setFitPreference(fp.id as typeof fitPreference)}
+                        className={`sa-couture-pill ${fitPreference === fp.id ? 'active' : ''}`}
+                      >
+                        {fp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Ease Zone & Known Suit Size */}
+              <div className="sa-couture-split">
+                <div className="sa-couture-block">
+                  <label className="sa-couture-label">Zone d&apos;aisance prioritaire</label>
+                  <div className="sa-couture-pills">
                     {EASE_ZONES.map((z) => (
                       <button
                         key={z}
                         type="button"
                         onClick={() => setEaseZone(z)}
-                        className={`sa-pill ${easeZone === z ? 'selected' : ''}`}
+                        className={`sa-couture-pill ${easeZone === z ? 'active' : ''}`}
                       >
                         {z}
                       </button>
@@ -244,30 +319,19 @@ export function SizeAssistant({
                   </div>
                 </div>
 
-                <div className="sa-field">
-                  <label className="sa-label">Tombé souhaité</label>
-                  <div className="sa-pills">
-                    <button
-                      type="button"
-                      onClick={() => setFitPreference('ajustee')}
-                      className={`sa-pill ${fitPreference === 'ajustee' ? 'selected' : ''}`}
-                    >
-                      Ajusté (Slim)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFitPreference('classique')}
-                      className={`sa-pill ${fitPreference === 'classique' ? 'selected' : ''}`}
-                    >
-                      Classique
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFitPreference('confort')}
-                      className={`sa-pill ${fitPreference === 'confort' ? 'selected' : ''}`}
-                    >
-                      Confort
-                    </button>
+                <div className="sa-couture-block">
+                  <label className="sa-couture-label">Taille costume habituelle (optionnel)</label>
+                  <div className="sa-couture-pills">
+                    {KNOWN_SIZES.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setKnownSize(s)}
+                        className={`sa-couture-pill ${knownSize === s ? 'active' : ''}`}
+                      >
+                        {s === 'unknown' ? 'Aucune' : s}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -275,149 +339,209 @@ export function SizeAssistant({
           )}
 
           {tab === 'tailleur' && (
-            <div className="sa-tailor-form">
-              <p className="sa-tailor-intro">
-                Vous connaissez vos mesures au mètre ruban ? Renseignez-les ci-dessous en centimètres pour un calcul tailleur ultra-précis et pour préparer la retouche d&apos;ourlet de votre pantalon.
+            <div className="sa-couture-tailor">
+              <p className="sa-couture-tailor-lead">
+                Saisissez vos mesures au mètre ruban en centimètres pour un calcul tailleur exact (et préparer l&apos;ourlet express en 30 min).
               </p>
-              <div className="sa-tailor-inputs">
-                <label className="sa-input-group">
-                  <span>Tour de poitrine (cm)</span>
-                  <input
-                    type="number"
-                    placeholder="Ex: 100"
-                    min={80}
-                    max={140}
-                    value={chestCm}
-                    onChange={(e) => setChestCm(e.target.value)}
-                  />
+              <div className="sa-couture-inputs-grid">
+                <label className="sa-couture-input-card">
+                  <span>Tour de poitrine</span>
+                  <div className="sa-unit-input">
+                    <input
+                      type="number"
+                      placeholder="100"
+                      min={80}
+                      max={140}
+                      value={chestCm}
+                      onChange={(e) => setChestCm(e.target.value)}
+                    />
+                    <em>cm</em>
+                  </div>
                   <small>Sous les bras, au plus fort du torse</small>
                 </label>
-                <label className="sa-input-group">
-                  <span>Tour de taille naturelle (cm)</span>
-                  <input
-                    type="number"
-                    placeholder="Ex: 88"
-                    min={65}
-                    max={135}
-                    value={waistCm}
-                    onChange={(e) => setWaistCm(e.target.value)}
-                  />
-                  <small>Au niveau du port habituel du pantalon</small>
+
+                <label className="sa-couture-input-card">
+                  <span>Tour de taille naturelle</span>
+                  <div className="sa-unit-input">
+                    <input
+                      type="number"
+                      placeholder="88"
+                      min={65}
+                      max={135}
+                      value={waistCm}
+                      onChange={(e) => setWaistCm(e.target.value)}
+                    />
+                    <em>cm</em>
+                  </div>
+                  <small>Au niveau de port du pantalon</small>
                 </label>
-                <label className="sa-input-group">
-                  <span>Carrure d&apos;épaules (cm)</span>
-                  <input
-                    type="number"
-                    placeholder="Ex: 46"
-                    min={38}
-                    max={60}
-                    value={shoulderCm}
-                    onChange={(e) => setShoulderCm(e.target.value)}
-                  />
-                  <small>D&apos;une extrémité d&apos;épaule à l&apos;autre dans le dos</small>
+
+                <label className="sa-couture-input-card">
+                  <span>Carrure d&apos;épaules</span>
+                  <div className="sa-unit-input">
+                    <input
+                      type="number"
+                      placeholder="46"
+                      min={38}
+                      max={60}
+                      value={shoulderCm}
+                      onChange={(e) => setShoulderCm(e.target.value)}
+                    />
+                    <em>cm</em>
+                  </div>
+                  <small>D&apos;une pointe d&apos;épaule à l&apos;autre</small>
                 </label>
-                <label className="sa-input-group">
-                  <span>Longueur jambe / ourlet souhaité (cm)</span>
-                  <input
-                    type="number"
-                    placeholder="Ex: 102"
-                    min={70}
-                    max={120}
-                    value={inseamCm}
-                    onChange={(e) => setInseamCm(e.target.value)}
-                  />
-                  <small>Pour notre service de retouche ourlet express en 30 min</small>
+
+                <label className="sa-couture-input-card">
+                  <span>Longueur pantalon / ourlet</span>
+                  <div className="sa-unit-input">
+                    <input
+                      type="number"
+                      placeholder="102"
+                      min={70}
+                      max={120}
+                      value={inseamCm}
+                      onChange={(e) => setInseamCm(e.target.value)}
+                    />
+                    <em>cm</em>
+                  </div>
+                  <small>Transmise à notre maître tailleur</small>
                 </label>
               </div>
             </div>
           )}
 
           {tab === 'grille' && (
-            <div className="sa-chart-wrap">
-              <table className="sa-table">
+            <div className="sa-couture-table-wrap">
+              <table className="sa-couture-table">
                 <thead>
                   <tr>
-                    <th>Taille Costume</th>
-                    <th>Équiv. Chemise</th>
-                    <th>Tour de Poitrine</th>
-                    <th>Tour de Taille</th>
-                    <th>Poids Indicatif</th>
+                    <th>Taille EU</th>
+                    <th>Chemise</th>
+                    <th>Poitrine</th>
+                    <th>Taille</th>
+                    <th>Poids</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {SIZE_CHART.map((row) => (
-                    <tr
-                      key={row.size}
-                      className={row.size === result.recommendedSize ? 'sa-row-active' : ''}
-                    >
-                      <td>
-                        <strong>{row.size}</strong>
-                        {row.size === result.recommendedSize && (
-                          <span className="sa-badge-inline">Votre taille</span>
-                        )}
-                      </td>
-                      <td>{row.shirt}</td>
-                      <td>{row.chest}</td>
-                      <td>{row.waist}</td>
-                      <td>{row.weight}</td>
-                    </tr>
-                  ))}
+                  {SIZE_CHART.map((row) => {
+                    const isMine = row.size === result.recommendedSize
+                    return (
+                      <tr key={row.size} className={isMine ? 'is-mine' : ''}>
+                        <td>
+                          <strong>{row.size}</strong>
+                          {isMine && <span className="sa-mine-tag">Conseillée</span>}
+                        </td>
+                        <td>{row.shirt}</td>
+                        <td>{row.chest}</td>
+                        <td>{row.waist}</td>
+                        <td>{row.weight}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
 
-        {/* Result Panel */}
-        <aside className="sa-result-card">
-          <div className="sa-result-header">
-            <span className="eyebrow">RECOMMANDATION SUR-MESURE</span>
-            <span className="sa-confidence">{result.confidence}% de précision</span>
-          </div>
-
-          <div className="sa-size-display">
-            <div>
-              <small>TAILLE CONSEILLÉE</small>
-              <div className="sa-size-number">{result.recommendedSize}</div>
-            </div>
-            {result.altSize && (
-              <div className="sa-alt-size">
-                <small>Alternative confort</small>
-                <strong>Taille {result.altSize}</strong>
+        {/* Right: Sovereign Emerald Passeport de Coupe Card */}
+        <aside className="sa-passport-card">
+          <div className="sa-passport-inner">
+            <div className="sa-passport-head">
+              <div>
+                <span className="sa-passport-kicker">PASSEPORT DE COUPE</span>
+                <small>
+                  {heightCm} cm · {weightKg} kg · Chemise {shirtSize}
+                </small>
               </div>
-            )}
-          </div>
 
-          <p className="sa-advice">{result.fitAdvice}</p>
+              {/* Animated Precision Ring */}
+              <div className="sa-precision-ring" title={`${result.confidence}% de précision`}>
+                <svg viewBox="0 0 54 54">
+                  <circle cx="27" cy="27" r="22" className="ring-track" />
+                  <circle
+                    cx="27"
+                    cy="27"
+                    r="22"
+                    className="ring-fill"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringDashOffset}
+                  />
+                </svg>
+                <span>{result.confidence}%</span>
+              </div>
+            </div>
 
-          <div className="sa-tailor-note">
-            <Scissors size={16} />
-            <p>
-              <strong>Pantalon livré sans ourlet :</strong> tous nos pantalons Super 200&apos;s disposent de pattes de serrage latérales et d&apos;une réserve de longueur. Notre maître tailleur partenaire réalise votre ourlet exact en <strong>30 minutes</strong> avant livraison à Dakar.
-            </p>
-          </div>
+            {/* Hero Size Display */}
+            <div className="sa-passport-size-stage">
+              <div className="sa-passport-main-size">
+                <small>TAILLE CONSEILLÉE</small>
+                <div className="sa-passport-numeral">{result.recommendedSize}</div>
+              </div>
 
-          <div className="sa-actions">
-            <button type="button" className="sa-primary-btn" onClick={handleApplyAndSave}>
-              <Check size={16} />
-              <span>
-                {savedNotice
-                  ? `Taille ${result.recommendedSize} enregistrée !`
-                  : `Enregistrer (Taille ${result.recommendedSize})`}
-              </span>
-            </button>
+              {result.altSize && (
+                <div className="sa-passport-alt">
+                  <small>Alternative confort</small>
+                  <strong>Taille {result.altSize}</strong>
+                </div>
+              )}
+            </div>
 
-            <a href={waHref} target="_blank" rel="noreferrer" className="sa-wa-btn">
-              <MessageCircle size={15} />
-              <span>Conseiller WhatsApp</span>
-            </a>
+            <p className="sa-passport-advice">{result.fitAdvice}</p>
 
-            {sizeProfile && (
-              <button type="button" className="sa-reset-btn" onClick={clearSizeProfile}>
-                <RotateCcw size={13} />
-                <span>Réinitialiser</span>
+            {/* Live Coat Length Tip */}
+            <div className="sa-passport-info-box gold">
+              <Ruler size={15} />
+              <p>
+                <strong>Repère manteau ({heightCm} cm) :</strong>{' '}
+                {heightCm >= 186
+                  ? 'un manteau 102 cm tombera juste au-dessus du genou (idéal sur veste).'
+                  : heightCm <= 172
+                    ? 'privilégiez une coupe mi-cuisse (~88 cm) ou genou (~100 cm) pour élancer la ligne.'
+                    : 'longueur tailleur classique au genou (~102 cm), équilibrée sur costume.'}
+              </p>
+            </div>
+
+            {/* Express Tailor Note */}
+            <div className="sa-passport-info-box">
+              <Scissors size={15} />
+              <p>
+                <strong>Pantalon livré sans ourlet :</strong> pattes de serrage +/– 4 cm et retouche maître tailleur en <strong>30 min</strong> avant livraison à Dakar.
+              </p>
+            </div>
+
+            <div className="sa-passport-actions">
+              <button
+                type="button"
+                className="sa-passport-primary-btn"
+                onClick={handleApplyAndSave}
+              >
+                <Check size={16} />
+                <span>
+                  {savedNotice
+                    ? `Taille ${result.recommendedSize} mémorisée !`
+                    : `Enregistrer ma taille (${result.recommendedSize})`}
+                </span>
               </button>
-            )}
+
+              <a href={waHref} target="_blank" rel="noreferrer" className="sa-passport-wa-btn">
+                <WhatsAppIcon size={16} />
+                <span>Confirmer avec un tailleur</span>
+                <ArrowUpRight size={14} />
+              </a>
+
+              {sizeProfile && (
+                <button
+                  type="button"
+                  className="sa-passport-reset-btn"
+                  onClick={clearSizeProfile}
+                >
+                  <RotateCcw size={13} />
+                  <span>Réinitialiser mon profil</span>
+                </button>
+              )}
+            </div>
           </div>
         </aside>
       </div>

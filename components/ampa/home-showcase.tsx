@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
   Sparkles,
   ArrowUpRight,
@@ -17,117 +17,85 @@ import {
   Play,
   Pause,
 } from 'lucide-react'
-import type { Product } from '@/lib/products'
+import type { Product, ProductSubcategory } from '@/lib/products'
 import { formatPrice } from '@/lib/products'
 import { ProductCard } from './product-card'
 import { useStore } from './store-context'
 
-const HERO_SCENES = [
-  {
-    id: 'diplomate',
-    sceneLabel: 'SCÈNE I · LE CROISÉ ICONIQUE',
-    name: 'Le Diplomate.',
-    italicLine: 'L’autorité du croisé.',
-    subtitle:
-      'Drap de laine vierge Super 200’s, larges revers en pointe surpiqués et pantalon à pattes de serrage latérales sans ceinture.',
-    image: '/ampa-hero.png',
-    busteImage: '/ampa-buste-croise-indigo.jpg',
-    busteTitle: 'Exposition Buste · Bleu Indigo',
-    busteHref: '/produit/costume-croise-buste-bleu-indigo',
-    fabricSpec: "Super 200's · Coupe 6×2",
-    price: 95000,
-    href: '/produit/costume-croise-le-diplomate-olive',
-    panClass: 'kb-pan-1',
-  },
-  {
-    id: 'senateur',
-    sceneLabel: 'SCÈNE II · COUPE DROITE 8 NUANCES',
-    name: 'Le Sénateur.',
-    italicLine: 'La ligne droite souveraine.',
-    subtitle:
-      'Pour ceux qui privilégient la sobriété d’un boutonnage simple 2 boutons non croisé, décliné en huit nuances exécutives.',
-    image: '/ampa-look-croise-indigo.jpg',
-    busteImage: '/ampa-buste-droit-marine.jpg',
-    busteTitle: 'Coupe Droite · 8 Coloris',
-    busteHref: '/produit/costume-droit-le-senateur-bleu-marine',
-    fabricSpec: 'Coupe Droite · Pantalon Gurkha',
-    price: 85000,
-    href: '/produit/costume-droit-le-senateur-bleu-marine',
-    panClass: 'kb-pan-2',
-  },
-  {
-    id: 'palais',
-    sceneLabel: 'SCÈNE III · MARIAGES & GRANDS SOIRS',
-    name: 'Le Palais.',
-    italicLine: 'L’éclat du soir à Dakar.',
-    subtitle:
-      'Veste dinner ivoire à revers châle gainé de satin de soie noir et pantalon onyx fuselé pour les mariés et galas.',
-    image: '/ampa-look-smoking-ivoire.jpg',
-    busteImage: '/ampa-smoking.png',
-    busteTitle: 'Smoking Noir Onyx Intégral',
-    busteHref: '/produit/smoking-gala-imperial-noir',
-    fabricSpec: 'Satin de Soie · Édition Marié',
-    price: 130000,
-    href: '/produit/smoking-gala-palais-ivoire-satin',
-    panClass: 'kb-pan-3',
-  },
-  {
-    id: 'gouverneur',
-    sceneLabel: 'SCÈNE IV · ALLURE SAHÉLIENNE',
-    name: 'Le Gouverneur.',
-    italicLine: 'L’esprit Safari moderne.',
-    subtitle:
-      'Tunique tailleur 5 boutons à col chemise structuré, portée sans cravate avec une élégance fraîche et infroissable.',
-    image: '/ampa-look-safari-emeraude.jpg',
-    busteImage: '/ampa-buste-safari-emeraude.jpg',
-    busteTitle: 'Vue Buste · Vert Forêt',
-    busteHref: '/produit/costume-safari-buste-vert-emeraude',
-    fabricSpec: 'Gabardine Respirante · 24h Dakar',
-    price: 85000,
-    href: '/produit/costume-safari-buste-vert-emeraude',
-    panClass: 'kb-pan-1',
-  },
-  {
-    id: 'dignitaire',
-    sceneLabel: 'SCÈNE V · HAUTE CÉRÉMONIE',
-    name: 'Le Dignitaire.',
-    italicLine: 'La noblesse du Col Mao.',
-    subtitle:
-      'Col officier rigide rehaussé de cinq boutons cerclés d’or et pochette coordonnée pour les réceptions d’apparat.',
-    image: '/ampa-buste-mao-noir-or.jpg',
-    busteImage: '/ampa-buste-croise-bordeaux.jpg',
-    busteTitle: 'L’Excellence · Bordeaux Cru',
-    busteHref: '/produit/costume-croise-bordeaux-imperial',
-    fabricSpec: 'Col Officier · Boutons Or',
-    price: 105000,
-    href: '/produit/costume-col-mao-souverain-noir-or',
-    panClass: 'kb-pan-2',
-  },
-]
-
 const CATALOG_TABS = [
-  { id: 'all', label: 'Tout' },
-  { id: 'droits', label: 'Coupes Droites (Non Croisés)' },
+  { id: 'all', label: 'Sélection' },
   { id: 'croises', label: 'Croisés' },
+  { id: 'deux-trois-pieces', label: '2 & 3 Pièces' },
+  { id: 'manteaux-blazers', label: 'Manteaux' },
   { id: 'buste', label: 'Sur Buste Tailleur' },
-  { id: 'col-mao-ceremonie', label: 'Col Mao' },
   { id: 'smokings-gala', label: 'Smokings' },
   { id: 'safari-sahelien', label: 'Safari' },
-  { id: 'manteaux-accessoires', label: 'Manteaux & Coffrets' },
+]
+
+const COLLECTION_TILES_SPEC: {
+  id: string
+  tag: ProductSubcategory
+  title: string
+  subtitle: string
+  href: string
+  fallbackImage: string
+  large?: boolean
+}[] = [
+  {
+    id: 'croises',
+    tag: 'croises',
+    title: 'Costumes Croisés « Le Diplomate »',
+    subtitle: "Coupe 2×1 · Laine Super 200's",
+    href: '/collections/costumes?coupe=croises',
+    fallbackImage: '/ampa-diplomate.png',
+    large: true,
+  },
+  {
+    id: 'manteaux-blazers',
+    tag: 'manteaux-blazers',
+    title: 'Manteaux Croisés & Cachemire',
+    subtitle: 'Longueur genou · Laine & Cachemire',
+    href: '/collections/manteaux?coupe=manteaux-blazers',
+    fallbackImage: '/ampa-buste-manteau-camel.jpg',
+  },
+  {
+    id: 'deux-trois-pieces',
+    tag: 'deux-trois-pieces',
+    title: '2 & 3 Pièces VIP',
+    subtitle: 'Coupes droites & carreaux avec gilet',
+    href: '/collections/costumes?coupe=deux-trois-pieces',
+    fallbackImage: '/ampa-buste-3pieces-carreaux-gris.jpg',
+  },
+  {
+    id: 'smokings-gala',
+    tag: 'smokings-gala',
+    title: 'Smokings de Gala',
+    subtitle: 'Revers châle satin de soie',
+    href: '/collections/costumes?coupe=smokings-gala',
+    fallbackImage: '/ampa-smoking.png',
+  },
+  {
+    id: 'safari-sahelien',
+    tag: 'safari-sahelien',
+    title: 'Costumes Safari',
+    subtitle: 'Col chemise & gabardine respirante',
+    href: '/collections/manteaux?coupe=safari-sahelien',
+    fallbackImage: '/ampa-safari.png',
+  },
 ]
 
 const FAQ_ITEMS = [
   {
     q: 'Comment être certain de choisir la bonne taille sans essayer en boutique ?',
-    a: 'Notre Assistant de Taille Morphologique calcule votre taille européenne exacte (de 44 à 60) en croisant votre taille en cm, votre poids et votre morphologie avec 95 % de précision. De plus, nos pantalons disposent de pattes de serrage latérales permettant d’ajuster la ceinture de +/– 4 cm.',
+    a: 'Notre Assistant de Taille Morphologique calcule votre taille européenne exacte (de 44 à 62) en croisant votre stature, votre poids et votre morphologie. De plus, nos pantalons disposent de pattes de serrage latérales permettant d’ajuster la ceinture de +/– 4 cm.',
+  },
+  {
+    q: 'Quelle différence entre « Disponible à Dakar » et « Sur commande » ?',
+    a: 'Les tailles indiquées « Disponible à Dakar » sont physiquement en stock au showroom et livrées en 24h (ou 3h–12h selon le quartier). Les tailles « Sur commande » sont préparées sur arrivage fournisseur dans le délai indiqué sur la fiche produit.',
   },
   {
     q: 'Pourquoi vos pantalons sont-ils livrés sans ourlet ?',
-    a: 'Nos pantalons Super 200’s sont confectionnés avec une réserve de longueur non ourlée afin de s’adapter au millimètre près à votre stature. Notre maître tailleur partenaire près du showroom à Dakar réalise votre ourlet en 30 minutes avant la livraison.',
-  },
-  {
-    q: 'Quels sont les délais et modes de livraison à Dakar et au Sénégal ?',
-    a: 'Nous assurons une Livraison Express en 24h (souvent en 3h à 12h selon le quartier à Dakar). Nous expédions également dans toutes les régions du Sénégal (24h–48h) et à l’international via DHL.',
+    a: 'Nos pantalons sont confectionnés avec une réserve de longueur non ourlée afin de tomber au millimètre près sur vos souliers. Notre maître tailleur partenaire près du showroom à Dakar réalise votre ourlet en 30 minutes avant livraison.',
   },
   {
     q: 'Quels moyens de paiement acceptez-vous ?',
@@ -135,233 +103,304 @@ const FAQ_ITEMS = [
   },
 ]
 
+const ROMAN_INDEX = ['I', 'II', 'III', 'IV', 'V']
+
+function shortHeroTitle(name: string) {
+  const guillemet = name.match(/«\s*([^»]+)\s*»/)
+  if (guillemet?.[1]) return `${guillemet[1]}.`
+  const words = name.trim().split(/\s+/)
+  return `${words.slice(0, 3).join(' ')}.`
+}
+
 export function HomeShowcase({ products }: { products: Product[] }) {
   const { allProducts, setSizeModalOpen, sizeProfile } = useStore()
-  const liveProducts = allProducts.length > 0 ? allProducts : products
+  const liveProducts = useMemo(
+    () => (products.length > 0 ? products : allProducts),
+    [products, allProducts]
+  )
+
+  // Scènes Hero 100 % pilotées par les produits publiés (avec repli gracieux automatique).
+  const heroScenes = useMemo(() => {
+    const featured = liveProducts
+      .filter((p) => p.featured)
+      .sort((a, b) => (a.featuredOrder ?? 99) - (b.featuredOrder ?? 99))
+    const pool = (featured.length > 0 ? featured : liveProducts).slice(0, 5)
+
+    return pool.map((p, idx) => {
+      const companion =
+        liveProducts.find(
+          (other) =>
+            other.slug !== p.slug &&
+            other.category === p.category &&
+            other.presentation === 'buste'
+        ) ?? liveProducts.find((other) => other.slug !== p.slug)
+
+      return {
+        id: p.slug,
+        product: p,
+        sceneLabel: `PIÈCE ${ROMAN_INDEX[idx] ?? idx + 1} · ${(p.collectionLabel || 'SIGNATURE').toUpperCase()}`,
+        title: shortHeroTitle(p.name),
+        italicLine: p.heroTagline || p.subtitle || 'L’élégance tailleur à Dakar.',
+        subtitle: p.description,
+        image: p.image,
+        fabricSpec: p.fabric || p.cut || "Super 200's · Laine Vierge",
+        price: p.price,
+        href: `/produit/${p.slug}`,
+        availability: p.availability,
+        busteCompanion: companion
+          ? {
+              image: companion.image,
+              title: companion.name.length > 34 ? `${companion.name.slice(0, 32)}…` : companion.name,
+              href: `/produit/${companion.slug}`,
+            }
+          : null,
+        panClass: `kb-pan-${(idx % 3) + 1}`,
+      }
+    })
+  }, [liveProducts])
+
   const [heroIdx, setHeroIdx] = useState(0)
   const [reelPlaying, setReelPlaying] = useState(true)
   const [activeTab, setActiveTab] = useState('all')
+  const [showAllGrid, setShowAllGrid] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
-  const activeScene = HERO_SCENES[heroIdx]
+  const safeHeroIdx = heroScenes.length > 0 ? heroIdx % heroScenes.length : 0
+  const activeScene = heroScenes[safeHeroIdx]
 
   useEffect(() => {
-    if (!reelPlaying) return
+    if (!reelPlaying || heroScenes.length <= 1) return
     const timer = window.setInterval(() => {
-      setHeroIdx((prev) => (prev + 1) % HERO_SCENES.length)
-    }, 5600)
+      setHeroIdx((prev) => (prev + 1) % heroScenes.length)
+    }, 6000)
     return () => window.clearInterval(timer)
-  }, [reelPlaying, heroIdx])
+  }, [reelPlaying, heroScenes.length, safeHeroIdx])
 
-  const filteredProducts = liveProducts.filter((p) => {
-    if (activeTab === 'all') return true
-    if (activeTab === 'droits') return p.collectionTag === 'deux-trois-pieces'
-    if (activeTab === 'buste') return p.presentation === 'buste'
-    if (activeTab === 'manteaux-accessoires') {
-      return p.collectionTag === 'manteaux-blazers' || p.collectionTag === 'chemises-accessoires'
-    }
-    return p.collectionTag === activeTab
-  })
+  // Tuiles Collections calculées dynamiquement (images, nombre de pièces et prix « dès … »).
+  const dynamicCollectionTiles = useMemo(() => {
+    return COLLECTION_TILES_SPEC.map((spec) => {
+      const items = liveProducts.filter((p) => p.collectionTag === spec.tag)
+      const prices = items
+        .map((p) => p.price)
+        .filter((price): price is number => typeof price === 'number' && price > 0)
+      const minPrice = prices.length ? Math.min(...prices) : null
+      const lead =
+        items.find((p) => p.featured) ??
+        items[0]
+
+      return {
+        ...spec,
+        count: items.length,
+        minPrice,
+        image: lead?.image || spec.fallbackImage,
+      }
+    }).filter((tile) => tile.count > 0 || tile.large)
+  }, [liveProducts])
+
+  const filteredProducts = useMemo(() => {
+    return liveProducts.filter((p) => {
+      if (activeTab === 'all') return true
+      if (activeTab === 'buste') return p.presentation === 'buste'
+      return p.collectionTag === activeTab
+    })
+  }, [liveProducts, activeTab])
+
+  const visibleGridProducts = showAllGrid ? filteredProducts : filteredProducts.slice(0, 8)
 
   return (
     <main>
-      {/* 1. Immersive Cinematic Lookbook Reel Hero */}
-      <section className="hero-cinema">
-        {/* Ambient blurred atmospheric projection behind the stage */}
-        <div className="hero-ambient-backdrop" aria-hidden="true">
-          <Image
-            key={`amb-${activeScene.image}`}
-            src={activeScene.image}
-            alt=""
-            fill
-            sizes="100vw"
-          />
-        </div>
-        <div className="hero-architectural-grid" aria-hidden="true" />
+      {/* 1. Dynamic Editorial Hero (Mobile-First: garment visual first above the fold!) */}
+      {activeScene && (
+        <section className="hero-cinema">
+          <div className="hero-architectural-grid" aria-hidden="true" />
 
-        <div className="hero-cinema-inner">
-          {/* Left: Editorial Couture Manifesto */}
-          <div className="hero-editorial-col">
-            <div className="hero-live-status-row">
-              <span className="hero-atelier-pill">
-                <i className="hero-pulse-dot" />
-                MAISON DE TAILLEUR · DAKAR
-              </span>
-              <span className="hero-scene-counter">{activeScene.sceneLabel}</span>
-            </div>
-
-            <h1 key={activeScene.id} className="hero-couture-title">
-              <span>{activeScene.name}</span>
-              <em>{activeScene.italicLine}</em>
-            </h1>
-
-            <p key={`sub-${activeScene.id}`} className="hero-couture-lead">
-              {activeScene.subtitle}
-            </p>
-
-            <div className="hero-specs-ribbon">
-              <div>
-                <small>CONFECTION</small>
-                <strong>{activeScene.fabricSpec}</strong>
-              </div>
-              <span className="hero-spec-divider" />
-              <div>
-                <small>TARIF BOUTIQUE</small>
-                <strong className="gold">{formatPrice(activeScene.price)}</strong>
-              </div>
-              <span className="hero-spec-divider" />
-              <div>
-                <small>ATELIER DAKAR</small>
-                <strong>Ourlet 30 min · 24h</strong>
-              </div>
-            </div>
-
-            <div className="hero-cta-row">
-              <Link className="hero-primary-btn" href={activeScene.href}>
-                <span>Explorer la pièce</span>
-                <ArrowUpRight size={16} />
-              </Link>
-              <Link className="hero-secondary-btn" href="/essayage-virtuel">
-                <Camera size={15} />
-                <span>Essayer sur moi</span>
-              </Link>
-              <button
-                type="button"
-                className="hero-tertiary-btn"
-                onClick={() => setSizeModalOpen(true)}
-              >
-                <Sparkles size={14} />
-                <span>{sizeProfile ? `Taille ${sizeProfile.recommendedSize}` : 'Ma taille 30s'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Right: Animated Cinema Reel Frame + Floating Atelier Buste Inset */}
-          <div className="hero-stage-col">
-            <div className="hero-reel-frame">
-              {HERO_SCENES.map((scene, idx) => {
-                const isActive = idx === heroIdx
-                return (
-                  <div
-                    key={scene.id}
-                    className={`hero-reel-slide ${isActive ? 'is-active' : ''} ${reelPlaying ? scene.panClass : ''}`}
-                    aria-hidden={!isActive}
-                  >
-                    <Image
-                      src={scene.image}
-                      alt={`${scene.name} ${scene.italicLine}`}
-                      fill
-                      priority={idx === 0}
-                      sizes="(max-width: 900px) 100vw, 46vw"
-                    />
-                  </div>
-                )
-              })}
-
-              {/* Top-left Live Film Reel Indicator + Play/Pause Control */}
-              <div className="hero-reel-topbar">
-                <span className="hero-reel-badge">
-                  <i className={`reel-rec-dot ${reelPlaying ? 'playing' : ''}`} />
-                  FILM LOOKBOOK 2026
+          <div className="hero-cinema-inner">
+            {/* Editorial Copy Column (Left on Desktop, Below Photo on Mobile) */}
+            <div className="hero-editorial-col">
+              <div className="hero-live-status-row">
+                <span className="hero-atelier-pill">
+                  <i className="hero-pulse-dot" />
+                  MAISON AMPA · DAKAR
                 </span>
+                <span className="hero-scene-counter">{activeScene.sceneLabel}</span>
+              </div>
+
+              <h1 key={activeScene.id} className="hero-couture-title">
+                <span>{activeScene.title}</span>
+                <em>{activeScene.italicLine}</em>
+              </h1>
+
+              <p key={`sub-${activeScene.id}`} className="hero-couture-lead">
+                {activeScene.subtitle}
+              </p>
+
+              <div className="hero-specs-ribbon">
+                <div>
+                  <small>MATIÈRE &amp; COUPE</small>
+                  <strong>{activeScene.fabricSpec}</strong>
+                </div>
+                <span className="hero-spec-divider" />
+                <div>
+                  <small>TARIF BOUTIQUE</small>
+                  <strong className="gold">
+                    {activeScene.price !== null ? `dès ${formatPrice(activeScene.price)}` : 'Sur demande'}
+                  </strong>
+                </div>
+                <span className="hero-spec-divider" />
+                <div>
+                  <small>DISPONIBILITÉ</small>
+                  <strong>
+                    {activeScene.availability === 'available'
+                      ? 'Stock Dakar · 24h'
+                      : 'Sur commande'}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="hero-cta-row">
+                <Link className="hero-primary-btn" href={activeScene.href}>
+                  <span>Découvrir la pièce</span>
+                  <ArrowUpRight size={16} />
+                </Link>
                 <button
                   type="button"
-                  className="hero-reel-play-btn"
-                  onClick={() => setReelPlaying((p) => !p)}
-                  aria-label={reelPlaying ? 'Mettre le film en pause' : 'Relancer le film'}
-                  title={reelPlaying ? 'Pause' : 'Lecture'}
+                  className="hero-secondary-btn"
+                  onClick={() => setSizeModalOpen(true)}
                 >
-                  {reelPlaying ? <Pause size={13} /> : <Play size={13} />}
+                  <Sparkles size={15} />
+                  <span>{sizeProfile ? `Ma taille : ${sizeProfile.recommendedSize}` : 'Calculer ma taille'}</span>
                 </button>
-              </div>
-
-              {/* Rotating Sartorial Monogram Seal */}
-              <div className="hero-rotating-seal" aria-hidden="true">
-                <svg viewBox="0 0 120 120" className="seal-spin-svg">
-                  <defs>
-                    <path
-                      id="ampaSealPath"
-                      d="M 60, 60 m -44, 0 a 44,44 0 1,1 88,0 a 44,44 0 1,1 -88,0"
-                    />
-                  </defs>
-                  <text fill="#f0cf85" fontSize="8.6" fontWeight="700" letterSpacing="3.1">
-                    <textPath href="#ampaSealPath">
-                      MAISON AMPA · DAKAR · SUPER 200&apos;S ·
-                    </textPath>
-                  </text>
-                </svg>
-                <Scissors size={16} className="seal-center-icon" />
+                <Link className="hero-tertiary-btn" href="/essayage-virtuel">
+                  <Camera size={14} />
+                  <span>Essayage photo</span>
+                </Link>
               </div>
             </div>
 
-            {/* Overlapping Floating Glassmorphic Buste Companion Card */}
-            <Link href={activeScene.busteHref} className="hero-floating-buste-card">
-              <div className="floating-buste-thumb">
-                <Image
-                  key={activeScene.busteImage}
-                  src={activeScene.busteImage}
-                  alt={activeScene.busteTitle}
-                  fill
-                  sizes="90px"
-                />
-              </div>
-              <div className="floating-buste-info">
-                <small>PIÈCE ASSOCIÉE</small>
-                <strong>{activeScene.busteTitle}</strong>
-                <span>
-                  Voir sur buste <ArrowUpRight size={12} />
-                </span>
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        {/* Bottom 5-Scene Interactive Visual Filmstrip with Live Progress Bar */}
-        <div className="hero-filmstrip-dock" role="tablist" aria-label="Scènes du film lookbook">
-          {HERO_SCENES.map((scene, i) => {
-            const active = i === heroIdx
-            return (
-              <button
-                key={scene.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setHeroIdx(i)}
-                className={`filmstrip-item ${active ? 'active' : ''}`}
-              >
-                <div className="filmstrip-thumb">
-                  <Image src={scene.image} alt={scene.name} fill sizes="56px" />
-                </div>
-                <div className="filmstrip-meta">
-                  <strong>{scene.name.replace('.', '')}</strong>
-                  <span>{scene.fabricSpec.split('·')[0]}</span>
-                </div>
-                <div className="filmstrip-progress-track" aria-hidden="true">
-                  <span
-                    key={`${scene.id}-${active}-${reelPlaying}`}
-                    className={`filmstrip-progress-fill ${active && reelPlaying ? 'animating' : active ? 'paused-full' : ''}`}
+            {/* Stage Photo Column (Right on Desktop, FIRST ABOVE THE FOLD on Mobile!) */}
+            <div className="hero-stage-col">
+              <div className="hero-reel-frame">
+                <div
+                  key={activeScene.id}
+                  className={`hero-reel-slide is-active ${reelPlaying ? activeScene.panClass : ''}`}
+                >
+                  <Image
+                    src={activeScene.image}
+                    alt={`${activeScene.product.name} — Maison AMPA Dakar`}
+                    fill
+                    priority
+                    sizes="(max-width: 900px) 100vw, 46vw"
                   />
                 </div>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+
+                {/* Top Controls */}
+                <div className="hero-reel-topbar">
+                  <span className="hero-reel-badge">
+                    <i className={`reel-rec-dot ${reelPlaying ? 'playing' : ''}`} />
+                    {activeScene.product.badge || 'À LA UNE · DAKAR'}
+                  </span>
+                  {heroScenes.length > 1 && (
+                    <button
+                      type="button"
+                      className="hero-reel-play-btn"
+                      onClick={() => setReelPlaying((p) => !p)}
+                      aria-label={reelPlaying ? 'Mettre le défilement en pause' : 'Relancer le défilement'}
+                      title={reelPlaying ? 'Pause' : 'Lecture'}
+                    >
+                      {reelPlaying ? <Pause size={13} /> : <Play size={13} />}
+                    </button>
+                  )}
+                </div>
+
+                {/* Mobile-Only Above-the-Fold Quick Overlay */}
+                <div className="hero-mobile-caption">
+                  <div className="hero-mobile-caption-text">
+                    <small>{activeScene.product.collectionLabel}</small>
+                    <strong>{activeScene.title}</strong>
+                    <span>
+                      {activeScene.price !== null ? `dès ${formatPrice(activeScene.price)}` : 'Prix sur demande'}
+                    </span>
+                  </div>
+                  <Link href={activeScene.href} className="hero-mobile-caption-cta">
+                    Voir <ArrowUpRight size={15} />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Desktop Companion Buste Card */}
+              {activeScene.busteCompanion && (
+                <Link href={activeScene.busteCompanion.href} className="hero-floating-buste-card">
+                  <div className="floating-buste-thumb">
+                    <Image
+                      src={activeScene.busteCompanion.image}
+                      alt={activeScene.busteCompanion.title}
+                      fill
+                      sizes="80px"
+                    />
+                  </div>
+                  <div className="floating-buste-info">
+                    <small>VUE ATELIER</small>
+                    <strong>{activeScene.busteCompanion.title}</strong>
+                    <span>
+                      Explorer <ArrowUpRight size={12} />
+                    </span>
+                  </div>
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Interactive Dynamic Scene Selector */}
+          {heroScenes.length > 1 && (
+            <div className="hero-filmstrip-dock" role="tablist" aria-label="Pièces mises en avant">
+              {heroScenes.map((scene, i) => {
+                const active = i === safeHeroIdx
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setHeroIdx(i)}
+                    className={`filmstrip-item ${active ? 'active' : ''}`}
+                  >
+                    <div className="filmstrip-thumb">
+                      <Image src={scene.image} alt={scene.title} fill sizes="56px" />
+                    </div>
+                    <div className="filmstrip-meta">
+                      <strong>{scene.title.replace('.', '')}</strong>
+                      <span>
+                        {scene.price !== null ? formatPrice(scene.price) : scene.product.collectionLabel}
+                      </span>
+                    </div>
+                    <div className="filmstrip-progress-track" aria-hidden="true">
+                      <span
+                        key={`${scene.id}-${active}-${reelPlaying}`}
+                        className={`filmstrip-progress-fill ${active && reelPlaying ? 'animating' : active ? 'paused-full' : ''}`}
+                      />
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 2. Luxury Service Pillars Strip */}
       <section className="service-pillars-bar">
         <div className="pillar-card">
           <Award size={20} />
           <div>
-            <strong>Laine Super 200&apos;s</strong>
-            <span>Tombé impeccable &amp; respirant</span>
+            <strong>Sélection Tailleur</strong>
+            <span>Costumes 2 &amp; 3 pièces, croisés &amp; manteaux</span>
           </div>
         </div>
         <div className="pillar-card">
           <Camera size={20} />
           <div>
             <strong>Essayage Virtuel Photo</strong>
-            <span>Testez chaque costume sur vous</span>
+            <span>Testez chaque silhouette sur vous</span>
           </div>
         </div>
         <div className="pillar-card">
@@ -374,13 +413,13 @@ export function HomeShowcase({ products }: { products: Product[] }) {
         <div className="pillar-card">
           <Truck size={20} />
           <div>
-            <strong>Livraison 24h Dakar</strong>
-            <span>Wave, Orange Money ou Livraison</span>
+            <strong>Stock Dakar &amp; Sur Commande</strong>
+            <span>Livraison 24h · Wave &amp; Orange Money</span>
           </div>
         </div>
       </section>
 
-      {/* 3. Visual Category Bento Grid */}
+      {/* 3. Dynamic Visual Category Bento Grid */}
       <section className="section-wrap categories-bento-section">
         <div className="section-heading">
           <div>
@@ -393,98 +432,36 @@ export function HomeShowcase({ products }: { products: Product[] }) {
         </div>
 
         <div className="bento-collections-grid">
-          <Link
-            className="bento-tile bento-tile-large"
-            href="/collections/costumes?coupe=croises"
-          >
-            <Image
-              src="/ampa-diplomate.png"
-              alt="Costumes Croisés Le Diplomate"
-              fill
-              sizes="(max-width: 800px) 100vw, 50vw"
-            />
-            <div className="bento-overlay">
-              <span className="bento-tag">GAMME ICONIQUE · 95 000 FCFA</span>
-              <h3>Costumes Croisés « Le Diplomate » ↗</h3>
-              <p>Coupe 2×1 · Super 200&apos;s 100% Laine</p>
-            </div>
-          </Link>
-
-          <Link
-            className="bento-tile"
-            href="/collections/costumes?coupe=deux-trois-pieces"
-          >
-            <Image
-              src="/ampa-three-piece.png"
-              alt="Costumes 2 & 3 Pièces VIP"
-              fill
-              sizes="(max-width: 800px) 50vw, 25vw"
-            />
-            <div className="bento-overlay">
-              <span className="bento-tag">DÈS 78 000 FCFA</span>
-              <h3>2 &amp; 3 Pièces VIP ↗</h3>
-              <p>Laine froide &amp; gilets croisés</p>
-            </div>
-          </Link>
-
-          <Link
-            className="bento-tile"
-            href="/collections/costumes?coupe=smokings-gala"
-          >
-            <Image
-              src="/ampa-smoking.png"
-              alt="Smokings & Cérémonie"
-              fill
-              sizes="(max-width: 800px) 50vw, 25vw"
-            />
-            <div className="bento-overlay">
-              <span className="bento-tag">125 000 FCFA</span>
-              <h3>Smokings de Gala ↗</h3>
-              <p>Revers châle satin de soie</p>
-            </div>
-          </Link>
-
-          <Link
-            className="bento-tile"
-            href="/collections/manteaux?coupe=safari-sahelien"
-          >
-            <Image
-              src="/ampa-safari.png"
-              alt="Costumes Safari Sahéliens"
-              fill
-              sizes="(max-width: 800px) 50vw, 25vw"
-            />
-            <div className="bento-overlay">
-              <span className="bento-tag">85 000 FCFA</span>
-              <h3>Costumes Safari ↗</h3>
-              <p>Col chemise &amp; tissu infroissable</p>
-            </div>
-          </Link>
-
-          <Link
-            className="bento-tile"
-            href="/collections/manteaux"
-          >
-            <Image
-              src="/ampa-coat.png"
-              alt="Manteaux & Coffrets Accessoires"
-              fill
-              sizes="(max-width: 800px) 50vw, 25vw"
-            />
-            <div className="bento-overlay">
-              <span className="bento-tag">DÈS 35 000 FCFA</span>
-              <h3>Manteaux &amp; Coffrets ↗</h3>
-              <p>Cachemire, chemises &amp; cravates</p>
-            </div>
-          </Link>
+          {dynamicCollectionTiles.map((tile) => (
+            <Link
+              key={tile.id}
+              className={`bento-tile ${tile.large ? 'bento-tile-large' : ''}`}
+              href={tile.href}
+            >
+              <Image
+                src={tile.image}
+                alt={tile.title}
+                fill
+                sizes={tile.large ? '(max-width: 800px) 100vw, 50vw' : '(max-width: 800px) 50vw, 25vw'}
+              />
+              <div className="bento-overlay">
+                <span className="bento-tag">
+                  {tile.minPrice !== null ? `DÈS ${formatPrice(tile.minPrice)?.toUpperCase()}` : 'COLLECTION AMPA'}
+                  {tile.count > 0 ? ` · ${tile.count} PIÈCE${tile.count > 1 ? 'S' : ''}` : ''}
+                </span>
+                <h3>{tile.title} ↗</h3>
+                <p>{tile.subtitle}</p>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
-      {/* 4. Interactive Tabbed Product Catalog on Homepage */}
+      {/* 4. Curated Interactive Tabbed Product Catalog on Homepage */}
       <section className="section-wrap catalog-showcase-section">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">SÉLECTION AMPA · LIVRAISON 24H DAKAR</p>
+            <p className="eyebrow">CATALOGUE EN DIRECT · MIS À JOUR DEPUIS L&apos;ATELIER</p>
             <h2>Pièces Signatures</h2>
           </div>
           <Link className="text-link" href="/collections/costumes">
@@ -499,7 +476,10 @@ export function HomeShowcase({ products }: { products: Product[] }) {
               type="button"
               role="tab"
               aria-selected={activeTab === t.id}
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => {
+                setActiveTab(t.id)
+                setShowAllGrid(false)
+              }}
               className={`home-tab-btn ${activeTab === t.id ? 'active' : ''}`}
             >
               {t.label}
@@ -508,13 +488,27 @@ export function HomeShowcase({ products }: { products: Product[] }) {
         </div>
 
         <div className="product-grid">
-          {filteredProducts.map((p) => (
+          {visibleGridProducts.map((p) => (
             <ProductCard key={p.slug} product={p} />
           ))}
         </div>
+
+        {filteredProducts.length > 8 && (
+          <div className="home-catalog-more-row">
+            <button
+              type="button"
+              className="home-show-more-btn"
+              onClick={() => setShowAllGrid((v) => !v)}
+            >
+              {showAllGrid
+                ? 'Réduire la sélection'
+                : `Afficher les ${filteredProducts.length - 8} autres pièces`}
+            </button>
+          </div>
+        )}
       </section>
 
-      {/* 5. Clean 2-Card Interactive Tools Hub (Essayage Virtuel + Assistant Taille + Corporate + Cartes Cadeaux) */}
+      {/* 5. Interactive Tools Hub */}
       <section className="section-wrap corporate-gift-banner">
         <div className="cg-card cg-card-dark">
           <div className="cg-icon">
@@ -523,7 +517,7 @@ export function HomeShowcase({ products }: { products: Product[] }) {
           <span className="eyebrow">CABINE D&apos;ESSAYAGE VIRTUEL</span>
           <h3>Essayer un costume sur votre photo</h3>
           <p>
-            Importez votre portrait ou prenez un selfie pour visualiser nos costumes croisés « Le Diplomate », smokings et ensembles Safari directement sur vous.
+            Importez votre portrait ou prenez un selfie pour visualiser nos costumes croisés, 3 pièces, smokings et manteaux directement sur vous.
           </p>
           <Link href="/essayage-virtuel" className="cg-link">
             Ouvrir la cabine d&apos;essayage ↗
@@ -535,9 +529,9 @@ export function HomeShowcase({ products }: { products: Product[] }) {
             <Sparkles size={22} />
           </div>
           <span className="eyebrow">ASSISTANT MORPHOLOGIQUE 30S</span>
-          <h3>Connaître votre taille exacte (44 à 60)</h3>
+          <h3>Connaître votre taille exacte (44 à 62)</h3>
           <p>
-            Renseignez votre taille, votre poids et votre silhouette : notre algorithme tailleur détermine votre coupe idéale avec 95 % de précision.
+            Renseignez votre stature, votre poids et votre silhouette : notre algorithme tailleur détermine votre coupe idéale et calibre aussi le repère de longueur de nos manteaux.
           </p>
           <Link href="/guide-des-tailles" className="cg-link">
             Calculer ma taille ↗
@@ -565,7 +559,7 @@ export function HomeShowcase({ products }: { products: Product[] }) {
           <span className="eyebrow">CADEAU D&apos;EXCEPTION</span>
           <h3>Cartes Cadeaux Digitales AMPA</h3>
           <p>
-            Offrez un costume croisé ou un coffret chemise &amp; soie sans risque de vous tromper de taille, avec retouche ourlet 30 min incluse.
+            Offrez un costume croisé, un manteau ou un coffret chemise &amp; soie sans risque de vous tromper de taille, avec retouche ourlet 30 min incluse.
           </p>
           <Link href="/contact#cartes-cadeaux" className="cg-link">
             Choisir une Carte Cadeau ↗
@@ -620,7 +614,7 @@ export function HomeShowcase({ products }: { products: Product[] }) {
               ))}
             </div>
             <p>
-              « Le costume Safari Sahélien beige sable est ma tenue favorite du vendredi. Léger, respirant sous la chaleur de Dakar et d&apos;une prestance remarquable. »
+              « Le manteau croisé Camel en laine et cachemire tombe parfaitement sur mon costume. Le comparateur de coloris m&apos;a aidé à trancher entre Camel et Noir Onyx en une minute. »
             </p>
             <footer>
               <strong>M. Ibrahima Fall</strong>
@@ -664,7 +658,7 @@ export function HomeShowcase({ products }: { products: Product[] }) {
       <section className="brand-note">
         <span className="eyebrow">LA SIGNATURE SARTORIALE DE DAKAR</span>
         <p>
-          De la coupe croisée <span>« Le Diplomate »</span> aux réceptions de gala, une allure souveraine façonnée pour vous.
+          De la coupe croisée <span>« Le Diplomate »</span> aux manteaux de voyage et 3 pièces, une allure souveraine façonnée pour vous.
         </p>
       </section>
     </main>

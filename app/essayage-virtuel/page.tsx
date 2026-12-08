@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Shell } from '@/components/ampa/site-shell'
 import { VirtualTryOn } from '@/components/ampa/virtual-tryon'
-import { getProducts } from '@/lib/products'
+import { getServerProductSummaries } from '@/lib/catalog-server'
 
 export const metadata: Metadata = {
   title: 'Atelier Colorimétrie & Essayage Virtuel IA — AMPA Boutique Dakar',
@@ -15,7 +15,7 @@ export default async function VirtualTryOnPage({
 }: {
   searchParams: Promise<{ modele?: string }>
 }) {
-  const [products, params] = await Promise.all([getProducts(), searchParams])
+  const [products, params] = await Promise.all([getServerProductSummaries(), searchParams])
 
   return (
     <Shell>

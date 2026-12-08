@@ -29,11 +29,17 @@ export type ProductFormula = {
   priceDelta?: number
 }
 
+export type ProductStatus = 'draft' | 'published' | 'archived'
+export type CoatLengthCode = 'mi-cuisse' | 'genou' | 'sous-genou'
+
 export type Product = {
   slug: string
   name: string
   subtitle?: string
   reference: string
+  /** Référence fournisseur interne (ex. KP-3120, TY-1432) — visible uniquement en admin. */
+  supplierReference?: string
+  status?: ProductStatus
   category: 'costumes' | 'manteaux'
   collectionTag: ProductSubcategory
   collectionLabel: string
@@ -41,6 +47,9 @@ export type Product = {
   badge?: string
   fabric?: string
   cut?: string
+  /** Longueur déclarée pour les manteaux (repère visuel sur la fiche produit). */
+  coatLength?: CoatLengthCode
+  backLengthCm?: number
   image: string
   colors: { id?: string; name: string; hex: string; image?: string; images?: string[] }[]
   /** Déduit des variantes : tailles commandables. */
@@ -62,7 +71,12 @@ export type Product = {
   care?: string[]
   unhemmedNote?: boolean
   featured?: boolean
+  /** Ordre d'apparition dans le Hero d'accueil (1, 2, 3…). */
+  featuredOrder?: number
+  /** Accroche éditoriale courte affichée en italique si la pièce est à la une. */
+  heroTagline?: string
   bestSeller?: boolean
+  updatedAt?: string
 }
 
 export const defaultFormulas: ProductFormula[] = [
@@ -130,6 +144,8 @@ const demoProducts: Product[] = [
     ],
     unhemmedNote: true,
     featured: true,
+    featuredOrder: 1,
+    heroTagline: 'L’autorité du croisé.',
     bestSeller: true,
   },
   {
@@ -355,24 +371,47 @@ const demoProducts: Product[] = [
   },
   {
     slug: 'manteau-camel-long',
-    name: 'Manteau Long « L’Hivernal » Camel Impérial',
-    subtitle: 'Drap de laine & cachemire · Coupe croisée ou droite',
-    reference: 'AM-003',
+    name: 'Manteau Croisé « Le Souverain » Laine & Cachemire',
+    subtitle: 'Coupe croisée 6 boutons · Longueur au genou (102 cm)',
+    reference: 'AMPA-M-001',
+    supplierReference: 'KP-3120',
+    status: 'published',
     category: 'manteaux',
     collectionTag: 'manteaux-blazers',
     collectionLabel: 'Manteaux & Blazers',
-    badge: 'ÉDITION LIMITÉE',
+    presentation: 'buste',
+    badge: 'COLLECTION MANTEAUX',
     fabric: '85% Laine Mérinos · 15% Cachemire',
-    cut: 'Ligne Longue Structurée',
+    cut: 'Croisé 6 Boutons · Revers en Pointe',
+    coatLength: 'genou',
+    backLengthCm: 102,
     image: '/ampa-coat.png',
     colors: [
-      { name: 'Camel Impérial', hex: '#a8794e', image: '/ampa-coat.png' },
-      { name: 'Noir Onyx', hex: '#18181a', image: '/ampa-smoking.png' },
-      { name: 'Marron Tabac', hex: '#6e472b', image: '/ampa-diplomate.png' },
+      {
+        id: 'camel',
+        name: 'Camel Impérial',
+        hex: '#a8794e',
+        image: '/ampa-coat.png',
+        images: ['/ampa-coat.png', '/ampa-buste-manteau-camel.jpg'],
+      },
+      {
+        id: 'noir-onyx',
+        name: 'Noir Onyx',
+        hex: '#18181a',
+        image: '/ampa-buste-manteau-noir.jpg',
+        images: ['/ampa-buste-manteau-noir.jpg'],
+      },
+      {
+        id: 'bordeaux',
+        name: 'Bordeaux Grand Cru',
+        hex: '#561c28',
+        image: '/ampa-buste-manteau-bordeaux.jpg',
+        images: ['/ampa-buste-manteau-bordeaux.jpg'],
+      },
     ],
-    sizes: ['48', '50', '52', '54', '56'],
-    price: 110000,
-    compareAtPrice: 130000,
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 115000,
+    compareAtPrice: 135000,
     formula: [
       'Manteau seul avec housse de voyage',
       'Pack Voyage Diaspora (+ Col roulé mérinos noir +18 000 FCFA)',
@@ -388,21 +427,23 @@ const demoProducts: Product[] = [
         id: 'pack-voyage',
         label: 'Pack Voyage (+ Pull Col Roulé Mérinos Noir)',
         priceDelta: 18000,
-        description: 'Inclut le pull col roulé fin noir porté sur le lookbook officiel.',
+        description: 'Inclut le pull col roulé fin noir porté sous le manteau.',
       },
     ],
     availability: 'available',
     deliveryTime: 'Livraison Express 24h à Dakar',
     description:
-      'Une ligne longue et souveraine conçue pour les soirées d’alizés sur la Corniche de Dakar comme pour vos voyages d’affaires à Paris, Londres ou New York. Se porte aussi bien par-dessus un costume qu’avec un col roulé.',
+      'Manteau croisé 6 boutons inspiré des grandes maisons tailleur. Conçu pour tomber proprement au-dessus du genou et se porter avec aisance par-dessus une veste de costume lors de vos soirées sur la Corniche comme de vos voyages d’affaires.',
     highlights: [
-      'Drap de laine vierge et cachemire au toucher velouté',
-      'Épaule tailleur conçue pour glisser aisément sur une veste de costume',
-      'Fente arrière profonde pour une démarche fluide',
+      'Drap de laine vierge et cachemire au tombé dense et velouté',
+      'Épaule tailleur étudiée pour glisser sans pli sur un costume croisé ou droit',
+      'Longueur dos 102 cm (taille 50) : couvre entièrement la veste jusqu’au genou',
       'Doublure intégrale satinée avec deux poches portefeuille intérieures',
     ],
     unhemmedNote: false,
     featured: true,
+    featuredOrder: 2,
+    heroTagline: 'La ligne longue souveraine.',
   },
   {
     slug: 'costume-olive-coupe-croisee',
@@ -818,6 +859,8 @@ const demoProducts: Product[] = [
     ],
     unhemmedNote: true,
     featured: true,
+    featuredOrder: 4,
+    heroTagline: 'L’éclat du soir à Dakar.',
     bestSeller: true,
   },
   {
@@ -1018,6 +1061,8 @@ const demoProducts: Product[] = [
     ],
     unhemmedNote: true,
     featured: true,
+    featuredOrder: 5,
+    heroTagline: 'La ligne droite souveraine.',
     bestSeller: true,
   },
   {
@@ -1123,6 +1168,77 @@ const demoProducts: Product[] = [
     ],
     unhemmedNote: true,
     featured: true,
+    featuredOrder: 5,
+    heroTagline: 'La ligne droite souveraine.',
+  },
+  {
+    slug: 'costume-trois-pieces-carreaux-prince-de-galles',
+    name: 'Costume 3 Pièces « Le Prince de Galles » Carreaux Gris',
+    subtitle: 'Veste 1 bouton, Gilet pied-de-poule contrasté & Pantalon',
+    reference: 'AMPA-C-012',
+    supplierReference: 'TY-1432',
+    status: 'published',
+    category: 'costumes',
+    collectionTag: 'deux-trois-pieces',
+    collectionLabel: 'Costumes 2 & 3 Pièces',
+    presentation: 'buste',
+    badge: 'NOUVELLE COLLECTION',
+    fabric: 'Laine Peignée · Tissage Carreaux Fenêtre',
+    cut: 'Coupe Droite 3 Pièces · Gilet Pied-de-Poule',
+    image: '/ampa-buste-3pieces-carreaux-gris.jpg',
+    colors: [
+      {
+        id: 'gris-carreaux',
+        name: 'Gris Anthracite Carreaux',
+        hex: '#575c63',
+        image: '/ampa-buste-3pieces-carreaux-gris.jpg',
+        images: ['/ampa-buste-3pieces-carreaux-gris.jpg'],
+      },
+      {
+        id: 'marine-profond',
+        name: 'Bleu Marine Tailleur',
+        hex: '#1c2a44',
+        image: '/ampa-buste-droit-marine.jpg',
+        images: ['/ampa-buste-droit-marine.jpg'],
+      },
+      {
+        id: 'bordeaux-cru',
+        name: 'Bordeaux Grand Cru',
+        hex: '#561c28',
+        image: '/ampa-buste-droit-bordeaux.jpg',
+        images: ['/ampa-buste-droit-bordeaux.jpg'],
+      },
+    ],
+    sizes: ['46', '48', '50', '52', '54', '56', '58', '60'],
+    price: 118000,
+    compareAtPrice: 135000,
+    formulas: [
+      {
+        id: 'trois-pieces',
+        label: 'Ensemble 3 Pièces (Veste + Gilet + Pantalon)',
+        priceDelta: 0,
+        description: 'Veste carreaux fenêtre, gilet pied-de-poule 5 boutons et pantalon assorti.',
+      },
+      {
+        id: 'pack-elegance',
+        label: 'Pack Élégance (+ Chemise & Cravate Soie)',
+        priceDelta: 15000,
+        description: 'Complété d’une chemise blanche coton égyptien et cravate soie bordeaux.',
+      },
+    ],
+    availability: 'available',
+    deliveryTime: 'Livraison Express 24h à Dakar',
+    description:
+      'Un costume 3 pièces de caractère associant une veste à carreaux fenêtre fins et un gilet pied-de-poule contrasté. Présenté sur buste tailleur pour apprécier la précision du motif, du col et du tombé.',
+    highlights: [
+      'Ensemble 3 pièces complet avec gilet pied-de-poule 5 boutons',
+      'Disponible en stock à Dakar (48–54) et sur commande (46, 56–60)',
+      'Livré avec réserve d’ourlet — retouche express en 30 min par notre maître tailleur',
+    ],
+    unhemmedNote: true,
+    featured: true,
+    featuredOrder: 3,
+    heroTagline: 'L’art du 3 pièces à carreaux.',
   },
 ]
 
@@ -1151,20 +1267,35 @@ async function fetchApi<T>(path: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-/** Construit des variantes à partir de l'ancien format (prix unique + supplément de formule). */
-function demoVariants(product: Product): ProductVariant[] {
+export const DEFAULT_DEMO_PRODUCTS: Product[] = demoProducts
+
+/**
+ * Construit des variantes à partir du format simplifié (prix unique + supplément de formule).
+ * Simule également un mix réaliste « Disponible à Dakar » vs « Sur commande » sur les tailles extrêmes.
+ */
+export function buildVariantsFromSimple(product: Product): ProductVariant[] {
   if (product.price === null) return []
   const formulas = product.formulas?.length ? product.formulas : defaultFormulas
-  const availability: VariantAvailability = product.availability === 'available' ? 'in_stock' : 'on_order'
-  return product.colors.flatMap((color) =>
+  const defaultAvail: VariantAvailability =
+    product.availability === 'available' ? 'in_stock' : 'on_order'
+
+  return product.colors.flatMap((color, cIdx) =>
     formulas.flatMap((formula) =>
-      product.sizes.map((size) => ({
-        color: colorKey(color),
-        formula: formula.id,
-        size,
-        price: (product.price ?? 0) + (formula.priceDelta ?? 0),
-        availability,
-      }))
+      product.sizes.map((size) => {
+        const numSize = Number(size)
+        const isExtremeSize = !Number.isNaN(numSize) && (numSize >= 58 || numSize <= 44)
+        const availability: VariantAvailability =
+          defaultAvail === 'in_stock' && (isExtremeSize || cIdx >= 2) ? 'on_order' : defaultAvail
+        return {
+          color: colorKey(color),
+          formula: formula.id,
+          size,
+          price: (product.price ?? 0) + (formula.priceDelta ?? 0),
+          availability,
+          localStock: availability === 'in_stock' ? 2 : 0,
+          supplierQty: 15,
+        }
+      })
     )
   )
 }
@@ -1176,24 +1307,55 @@ function demoVariants(product: Product): ProductVariant[] {
 export function normalizeProduct(raw: Product): Product {
   const product: Product = {
     ...raw,
+    status: raw.status ?? 'published',
     formulas: raw.formulas?.length ? raw.formulas : raw.variants?.length ? [] : defaultFormulas,
   }
-  if (!product.variants?.length) product.variants = demoVariants(raw)
+  if (!product.variants?.length) product.variants = buildVariantsFromSimple(raw)
 
   const colors = visibleColors(product)
   const sellable = orderableVariants(product)
   return {
     ...product,
-    colors,
+    colors: colors.length > 0 ? colors : product.colors,
     sizes: orderableSizes(product),
     price: fromPrice(product),
-    image: colors[0]?.image ?? product.image,
+    image: (colors[0]?.image ?? product.colors[0]?.image) || product.image,
     availability: sellable.some((v) => v.availability === 'in_stock') ? 'available' : 'to-confirm',
   }
 }
 
-/** Règle de publication côté front : au moins un coloris visible et un prix validé. */
-const isSellable = (product: Product) => product.colors.length > 0 && product.price !== null
+/**
+ * Version allégée pour le StoreProvider et les grilles (supprime la matrice `variants[]`
+ * et les références fournisseur privées) : divise par ~5 la taille HTML initiale sur mobile.
+ */
+export function toStorefrontSummary(product: Product): Product {
+  const { variants: _variants, supplierReference: _supRef, ...rest } = product
+  return {
+    ...rest,
+    colors: product.colors.map((c) => ({
+      id: c.id,
+      name: c.name,
+      hex: c.hex,
+      image: c.image,
+      images: c.images?.slice(0, 4),
+    })),
+  }
+}
+
+/** Supprime uniquement les champs internes admin (garde `variants` pour la fiche produit). */
+export function toPublicProduct(product: Product): Product {
+  const { supplierReference: _supRef, ...rest } = product
+  return {
+    ...rest,
+    variants: product.variants?.map(({ supplierQty: _sq, ...v }) => v),
+  }
+}
+
+/** Règle de publication côté front : statut publié, au moins un coloris visible et un prix validé. */
+export const isSellable = (product: Product) =>
+  (product.status ?? 'published') === 'published' &&
+  product.colors.length > 0 &&
+  product.price !== null
 
 export async function getProducts(): Promise<Product[]> {
   const list = API_URL
@@ -1201,7 +1363,7 @@ export async function getProducts(): Promise<Product[]> {
         (Array.isArray(payload) ? payload : payload.data ?? []).filter((p) => p.published !== false)
       )
     : demoProducts
-  return list.map(normalizeProduct).filter(isSellable)
+  return list.map(normalizeProduct).filter(isSellable).map(toPublicProduct)
 }
 
 export type StoreSettings = {

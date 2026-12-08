@@ -1,36 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ArrowLeft, CheckCircle2, Ruler, Scissors, Sparkles } from 'lucide-react'
 import { Shell } from '@/components/ampa/site-shell'
 import { SizeAssistant } from '@/components/ampa/size-assistant'
+import { TailorBlueprint } from '@/components/ampa/tailor-blueprint'
 
 export const metadata: Metadata = {
-  title: 'Assistant de Taille Morphologique & Guide des Mesures',
+  title: 'Atelier de Mesures & Assistant de Taille Morphologique',
   description:
-    'Trouvez votre taille idéale de costume (44 à 60) en 30 secondes grâce à l’Assistant de Taille Morphologique AMPA Boutique Dakar.',
+    'Trouvez votre taille exacte de costume ou de manteau (44 à 62) en 30 secondes grâce à l’Assistant Morphologique AMPA Boutique Dakar.',
 }
-
-const steps = [
-  {
-    n: '01',
-    title: 'Tour de poitrine',
-    text: 'Passez le mètre ruban sous les bras et autour de la partie la plus large de votre poitrine. Gardez le ruban horizontal, en respirant normalement. Divisez par 2 pour obtenir votre repère de taille européenne (ex: 100 cm → Taille 50).',
-  },
-  {
-    n: '02',
-    title: 'Tour de taille & Pattes de serrage',
-    text: 'Mesurez autour de votre taille naturelle. Nos pantalons Super 200’s sont équipés de pattes de serrage latérales réglables permettant d’ajuster la ceinture de +/– 4 cm sans retouche complexe.',
-  },
-  {
-    n: '03',
-    title: 'Carrure d’épaules',
-    text: 'Mesurez d’une extrémité d’épaule à l’autre dans le dos. Si vous avez des épaules athlétiques ou larges, notre assistant morphologique le prend en compte pour nos coupes croisées « Le Diplomate ».',
-  },
-  {
-    n: '04',
-    title: 'Longueur de jambe & Ourlet Express 30 min',
-    text: 'Tous nos pantalons sont livrés sans ourlet avec une généreuse réserve de tissu. Notre maître tailleur partenaire près de la boutique réalise votre ourlet exact en 30 minutes avant livraison à Dakar.',
-  },
-]
 
 export default async function SizeGuide({
   searchParams,
@@ -41,52 +20,73 @@ export default async function SizeGuide({
 
   return (
     <Shell>
-      <main className="info-page info-page-wide">
-        <header className="info-hero">
-          <div className="info-hero-top">
-            <p className="eyebrow">TECHNOLOGIE SARTORIALE AMPA · DAKAR</p>
-            {retour && (
-              <Link href={retour} className="back-to-product-pill">
-                ← Retourner à ma pièce sélectionnée
-              </Link>
-            )}
-          </div>
-          <h1>Assistant de Taille &amp; Morphologie</h1>
-          <p>
-            Calculez votre taille idéale (de 44 à 60) en 30 secondes selon votre stature, votre poids, votre taille de chemise et votre silhouette — ou renseignez vos mesures tailleur en centimètres.
-          </p>
-        </header>
+      <main className="tailor-guide-page">
+        {/* 1. Deep Emerald Sartorial Atelier Hero */}
+        <section className="tailor-guide-hero">
+          <div className="concierge-hero-grid-bg" aria-hidden="true" />
+          <div className="tailor-guide-hero-inner">
+            <div className="tailor-guide-hero-copy">
+              {retour && (
+                <Link href={retour} className="tailor-back-pill">
+                  <ArrowLeft size={14} />
+                  <span>Retourner à ma pièce sélectionnée</span>
+                </Link>
+              )}
 
-        <section className="size-assistant-section">
+              <span className="concierge-kicker light">
+                ATELIER DE MESURES · MAISON AMPA DAKAR
+              </span>
+
+              <h1>
+                L&apos;Atelier de Mesures.
+                <em>Votre taille exacte en 30 secondes.</em>
+              </h1>
+
+              <p>
+                Calculez votre taille européenne de costume et de manteau (de 44 à 62) selon votre stature, votre poids et votre silhouette — ou saisissez vos mesures au mètre ruban.
+              </p>
+            </div>
+
+            <aside className="tailor-hero-guarantees">
+              <div className="tailor-guarantee-item">
+                <Sparkles size={18} />
+                <div>
+                  <strong>Précision morphologique 95 %</strong>
+                  <span>Pré-sélectionne automatiquement votre taille sur toute la boutique.</span>
+                </div>
+              </div>
+              <div className="tailor-guarantee-item">
+                <Ruler size={18} />
+                <div>
+                  <strong>Pattes de serrage +/– 4 cm</strong>
+                  <span>Nos pantalons s’ajustent à la ceinture sans retouche complexe.</span>
+                </div>
+              </div>
+              <div className="tailor-guarantee-item">
+                <Scissors size={18} />
+                <div>
+                  <strong>Ourlet Maître Tailleur · 30 min</strong>
+                  <span>Ajusté à votre longueur exacte avant livraison express à Dakar.</span>
+                </div>
+              </div>
+              <div className="tailor-guarantee-item">
+                <CheckCircle2 size={18} />
+                <div>
+                  <strong>Manteaux calibrés à votre stature</strong>
+                  <span>Votre hauteur ajuste aussi le repère visuel de longueur sur chaque manteau.</span>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        {/* 2. Interactive Size Assistant */}
+        <section className="tailor-guide-workspace">
           <SizeAssistant />
         </section>
 
-        <section className="measure-steps-section">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">SAVOIR-FAIRE TAILLEUR</p>
-              <h2>Comment prendre vos mesures chez vous</h2>
-            </div>
-          </div>
-
-          <div className="measure-grid">
-            {steps.map((s) => (
-              <article className="measure-card" key={s.n}>
-                <span>{s.n}</span>
-                <h2>{s.title}</h2>
-                <p>{s.text}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <p className="guide-note">
-          Votre taille recommandée est automatiquement mémorisée sur votre appareil afin de pré-sélectionner la coupe idéale sur chaque fiche produit. Pour retourner à votre sélection :{' '}
-          <Link href={retour || '/collections/costumes'}>
-            <u>retourner au catalogue</u>
-          </Link>
-          .
-        </p>
+        {/* 3. Interactive Silhouette Blueprint & Measuring Steps */}
+        <TailorBlueprint retour={retour} />
       </main>
     </Shell>
   )

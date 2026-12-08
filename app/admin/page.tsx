@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
-import { redirect } from 'next/navigation'
 import { AdminDashboard } from '@/components/ampa/admin-dashboard'
+import { getAdminCatalog } from '@/lib/catalog-server'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Administration — AMPA Boutique',
@@ -8,13 +10,16 @@ export const metadata: Metadata = {
 }
 
 /**
- * En production, l'administration est le back-office Filament (Laravel), protégé par connexion.
- * La maquette AdminDashboard (données dans le navigateur) ne reste accessible qu'en développement,
- * quand AMPA_ADMIN_URL n'est pas défini.
+ * Interface d'administration sur-mesure AMPA (mobile-first),
+ * prête à se raccorder à la future API REST Laravel.
  */
-export default function AdminPage() {
-  const adminUrl = process.env.AMPA_ADMIN_URL
-  if (adminUrl) redirect(adminUrl)
-  if (process.env.NODE_ENV === 'production') redirect('/')
-  return <AdminDashboard />
+export default async function AdminPage() {
+  const { products, settings, mode } = await getAdminCatalog()
+  return (
+    <AdminDashboard
+      initialAdminProducts={products}
+      initialSettings={settings}
+      storageMode={mode}
+    />
+  )
 }

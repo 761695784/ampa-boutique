@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, Cormorant_Garamond } from 'next/font/google'
 import { StoreProvider } from '@/components/ampa/store-context'
-import { getProducts, getSettings } from '@/lib/products'
+import { getServerProductSummaries, getServerSettings } from '@/lib/catalog-server'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -45,7 +45,10 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const [products, settings] = await Promise.all([getProducts(), getSettings()])
+  const [products, settings] = await Promise.all([
+    getServerProductSummaries(),
+    getServerSettings(),
+  ])
   return (
     <html lang="fr" className={`${jakarta.variable} ${cormorant.variable}`}>
       <body className="antialiased">

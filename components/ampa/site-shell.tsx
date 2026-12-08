@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import React, { Suspense, useState } from 'react'
+import React, { Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Menu,
   X,
@@ -20,6 +20,7 @@ import {
   PhoneCall,
   MapPin,
   Camera,
+  Clock,
 } from 'lucide-react'
 import {
   DAKAR_ZONES,
@@ -238,80 +239,218 @@ export function Header() {
 }
 
 function SearchModal() {
-  const { searchOpen, setSearchOpen, allProducts } = useStore()
+  const { searchOpen, setSearchOpen, allProducts, setSizeModalOpen } = useStore()
   const [q, setQ] = useState('')
+  const [activeFilter, setActiveFilter] = useState<string>('all')
+
+  useEffect(() => {
+    if (!searchOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSearchOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [searchOpen, setSearchOpen])
+
+  const results = useMemo(() => {
+    const normalized = q.trim().toLowerCase()
+    const byCategory =
+      activeFilter === 'all'
+        ? allProducts
+        : allProducts.filter((p) => p.collectionTag === activeFilter)
+
+    if (!normalized) return byCategory.slice(0, 8)
+    return byCategory.filter(
+      (p) =>
+        p.name.toLowerCase().includes(normalized) ||
+        p.reference.toLowerCase().includes(normalized) ||
+        p.description.toLowerCase().includes(normalized) ||
+        (p.fabric && p.fabric.toLowerCase().includes(normalized)) ||
+        (p.collectionLabel && p.collectionLabel.toLowerCase().includes(normalized)) ||
+        p.colors.some((c) => c.name.toLowerCase().includes(normalized))
+    )
+  }, [allProducts, q, activeFilter])
 
   if (!searchOpen) return null
 
-  const normalized = q.trim().toLowerCase()
-  const results = normalized
-    ? allProducts.filter(
-        (p) =>
-          p.name.toLowerCase().includes(normalized) ||
-          p.reference.toLowerCase().includes(normalized) ||
-          p.description.toLowerCase().includes(normalized) ||
-          (p.collectionLabel && p.collectionLabel.toLowerCase().includes(normalized)) ||
-          p.colors.some((c) => c.name.toLowerCase().includes(normalized))
-      )
-    : allProducts.slice(0, 6)
+  const quickCategories = [
+    { id: 'all', label: 'Tout le vestiaire' },
+    { id: 'croises', label: 'Croisés' },
+    { id: 'deux-trois-pieces', label: '2 & 3 Pièces' },
+    { id: 'manteaux-blazers', label: 'Manteaux' },
+    { id: 'smokings-gala', label: 'Smokings' },
+    { id: 'safari-sahelien', label: 'Safari' },
+  ]
+
+  const quickTerms = ['Diplomate', 'Carreaux', 'Camel', 'Bleu Nuit', 'Sénateur', 'Smoking']
 
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Recherche catalogue">
-      <div className="search-modal-card">
-        <div className="search-modal-header">
-          <div className="search-input-wrap">
-            <Search size={18} />
+    <div
+      className="spotlight-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Recherche dans le vestiaire AMPA"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setSearchOpen(false)
+      }}
+    >
+      <div className="spotlight-card">
+        {/* Deep Emerald Atelier Search Header */}
+        <div className="spotlight-header">
+          <div className="spotlight-header-top">
+            <div className="spotlight-kicker-row">
+              <span className="spotlight-kicker">RECHERCHE ATELIER · MAISON AMPA</span>
+              <span className="spotlight-count">
+                {results.length} {results.length > 1 ? 'pièces' : 'pièce'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="spotlight-close-btn"
+              onClick={() => setSearchOpen(false)}
+              aria-label="Fermer la recherche"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="spotlight-input-bar">
+            <Search size={19} className="spotlight-search-icon" />
             <input
               type="search"
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Rechercher : « Le Diplomate », « Croisé », « Safari », « Smoking »..."
+              placeholder="Un modèle, une nuance, une matière : « Diplomate », « Camel », « 3 Pièces »..."
             />
-          </div>
-          <button
-            type="button"
-            className="modal-close-btn"
-            onClick={() => setSearchOpen(false)}
-            aria-label="Fermer"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="search-quick-tags">
-          <span>Suggestions :</span>
-          {['Croisé', 'Diplomate', 'Smoking', 'Safari', '3 Pièces', 'Manteau', 'Coffret'].map((tag) => (
-            <button key={tag} type="button" onClick={() => setQ(tag)}>
-              {tag}
-            </button>
-          ))}
-        </div>
-
-        <div className="search-results-grid">
-          {results.length > 0 ? (
-            results.map((product) => (
-              <Link
-                key={product.slug}
-                href={`/produit/${product.slug}`}
-                onClick={() => setSearchOpen(false)}
-                className="search-result-item"
+            {q && (
+              <button
+                type="button"
+                className="spotlight-clear-btn"
+                onClick={() => setQ('')}
+                aria-label="Effacer"
               >
-                <div className="search-result-thumb">
-                  <Image src={product.image} alt={product.name} fill sizes="80px" />
-                </div>
-                <div className="search-result-meta">
-                  <small>
-                    {product.reference} · {product.collectionLabel}
-                  </small>
-                  <strong>{product.name}</strong>
-                  <span>{product.price !== null ? `dès ${formatPrice(product.price)}` : 'Prix sur demande'}</span>
-                </div>
-              </Link>
-            ))
+                Effacer
+              </button>
+            )}
+          </div>
+
+          <div className="spotlight-filter-strip" role="tablist" aria-label="Filtrer par univers">
+            {quickCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={activeFilter === cat.id}
+                onClick={() => setActiveFilter(cat.id)}
+                className={`spotlight-cat-pill ${activeFilter === cat.id ? 'active' : ''}`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Body: Suggestions + Rich Editorial Results */}
+        <div className="spotlight-body">
+          <div className="spotlight-suggestions">
+            <span>Recherches fréquentes :</span>
+            {quickTerms.map((term) => (
+              <button
+                key={term}
+                type="button"
+                onClick={() => setQ(term)}
+                className={q.toLowerCase() === term.toLowerCase() ? 'active' : ''}
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+
+          {results.length > 0 ? (
+            <div className="spotlight-results-grid">
+              {results.map((product) => (
+                <Link
+                  key={product.slug}
+                  href={`/produit/${product.slug}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="spotlight-item"
+                >
+                  <div className="spotlight-item-thumb">
+                    <Image src={product.image} alt={product.name} fill sizes="96px" />
+                  </div>
+                  <div className="spotlight-item-info">
+                    <small>
+                      {product.reference} · {product.collectionLabel}
+                    </small>
+                    <strong>{product.name}</strong>
+                    <div className="spotlight-item-bottom">
+                      <span className="spotlight-item-price">
+                        {product.price !== null
+                          ? `dès ${formatPrice(product.price)}`
+                          : 'Sur demande'}
+                      </span>
+                      <div className="spotlight-item-swatches" aria-hidden="true">
+                        {product.colors.slice(0, 4).map((c) => (
+                          <i key={c.id || c.name} style={{ backgroundColor: c.hex }} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowUpRight size={15} className="spotlight-item-arrow" />
+                </Link>
+              ))}
+            </div>
           ) : (
-            <p className="search-empty">Aucune pièce ne correspond à « {q} ».</p>
+            <div className="spotlight-empty">
+              <strong>Aucune pièce trouvée pour « {q} »</strong>
+              <p>
+                Essayez un autre mot-clé ou demandez directement à notre showroom de Dakar si nous avons ce modèle en arrivage.
+              </p>
+              <div className="spotlight-empty-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQ('')
+                    setActiveFilter('all')
+                  }}
+                >
+                  Réinitialiser la recherche
+                </button>
+                <a
+                  href={getWhatsAppUrl(
+                    `Bonjour AMPA Boutique Dakar, je recherche un modèle correspondant à « ${q} ». Pouvez-vous me renseigner ?`
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <WhatsAppIcon size={15} /> Demander sur WhatsApp
+                </a>
+              </div>
+            </div>
           )}
+        </div>
+
+        {/* Sleek Footer Strip */}
+        <div className="spotlight-footer">
+          <div className="spotlight-footer-links">
+            <Link href="/collections/costumes" onClick={() => setSearchOpen(false)}>
+              Costumes ↗
+            </Link>
+            <Link href="/collections/manteaux" onClick={() => setSearchOpen(false)}>
+              Manteaux &amp; Safari ↗
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen(false)
+                setSizeModalOpen(true)
+              }}
+            >
+              <Sparkles size={12} /> Calculer ma taille
+            </button>
+          </div>
+          <span className="spotlight-esc-hint">Échap pour fermer</span>
         </div>
       </div>
     </div>
@@ -642,73 +781,153 @@ function CartDrawer() {
 
 export function Footer() {
   const { setSizeModalOpen } = useStore()
+  const phoneDisplay = AMPA_WHATSAPP_DISPLAY || '+221 78 421 16 49'
+  const phoneHref = `tel:+${phoneDisplay.replace(/\D/g, '')}`
 
   return (
-    <footer className="site-footer">
-      <div className="footer-main-grid">
-        <div className="footer-brand-col">
-          <BrandLogo variant="footer" href="/" />
-          <p className="footer-brand-desc">
-            La référence du costume croisé « Le Diplomate », des ensembles 2 &amp; 3 pièces en laine Super 200&apos;s, des smokings de cérémonie et du vestiaire safari haut de gamme à Dakar.
+    <footer className="maison-footer">
+      <div className="maison-footer-bg-grid" aria-hidden="true" />
+
+      <div className="maison-footer-inner">
+        {/* Top Conciergerie & Direct Line Banner */}
+        <div className="maison-footer-top">
+          <div className="maison-footer-manifesto">
+            <span className="maison-footer-kicker">MAISON SARTORIALE · DAKAR, SÉNÉGAL</span>
+            <h2>
+              L&apos;élégance souveraine,
+              <em>taillée pour Dakar.</em>
+            </h2>
+          </div>
+
+          <div className="maison-footer-concierge-box">
+            <div className="maison-footer-phone-col">
+              <small>CONCIERGERIE &amp; WHATSAPP DIRECT</small>
+              <a href={phoneHref} className="maison-footer-phone-link">
+                {phoneDisplay}
+              </a>
+              <span>Lun – Sam · 09h30 – 20h30 · Ourlet express 30 min</span>
+            </div>
+
+            <div className="maison-footer-top-ctas">
+              <a
+                className="maison-footer-wa-btn"
+                href={getWhatsAppUrl(
+                  'Bonjour AMPA Boutique Dakar, je souhaite être conseillé sur une tenue.'
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <WhatsAppIcon size={17} />
+                <span>WhatsApp Direct</span>
+                <ArrowUpRight size={15} />
+              </a>
+              <Link href="/contact#rendez-vous" className="maison-footer-rdv-btn">
+                Prendre rendez-vous
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Curated 4-Column Directory */}
+        <div className="maison-footer-grid">
+          <div className="maison-footer-brand">
+            <BrandLogo variant="footer" href="/" />
+            <p>
+              Costumes croisés « Le Diplomate », ensembles 2 &amp; 3 pièces, manteaux en laine &amp; cachemire, smokings de gala et vestiaire Safari à Dakar.
+            </p>
+            <div className="maison-footer-trust">
+              <span>Wave</span>
+              <span>Orange Money</span>
+              <span>Livraison 24h</span>
+              <span>Ourlet 30 min</span>
+            </div>
+          </div>
+
+          <div className="maison-footer-col">
+            <h3>Le Vestiaire</h3>
+            <div className="maison-footer-links">
+              <Link href="/collections/costumes?coupe=croises">Costumes Croisés</Link>
+              <Link href="/collections/costumes?coupe=deux-trois-pieces">Costumes 2 &amp; 3 Pièces</Link>
+              <Link href="/collections/manteaux?coupe=manteaux-blazers">Manteaux &amp; Cachemire</Link>
+              <Link href="/collections/costumes?coupe=smokings-gala">Smokings de Gala</Link>
+              <Link href="/collections/manteaux?coupe=safari-sahelien">Costumes Safari</Link>
+              <Link href="/collections/manteaux?coupe=chemises-accessoires">Chemises &amp; Accessoires</Link>
+            </div>
+          </div>
+
+          <div className="maison-footer-col">
+            <h3>Services Maison</h3>
+            <div className="maison-footer-links">
+              <Link href="/essayage-virtuel">Cabine d&apos;Essayage Virtuel</Link>
+              <button
+                type="button"
+                onClick={() => setSizeModalOpen(true)}
+                className="maison-footer-link-btn"
+              >
+                Assistant de Taille Morphologique
+              </button>
+              <Link href="/guide-des-tailles">Guide des Mesures &amp; Grille</Link>
+              <Link href="/contact#corporate">Corporate &amp; Cortèges Mariage</Link>
+              <Link href="/contact#cartes-cadeaux">Cartes Cadeaux Digitales</Link>
+              <Link href="/contact#suivi">Suivi de Commande</Link>
+            </div>
+          </div>
+
+          <div className="maison-footer-col">
+            <h3>Showroom Dakar</h3>
+            <ul className="maison-footer-contact-list">
+              <li>
+                <MapPin size={15} />
+                <div>
+                  <strong>Adresse</strong>
+                  <span>Médina / Plateau, Dakar — Sénégal</span>
+                </div>
+              </li>
+              <li>
+                <PhoneCall size={15} />
+                <div>
+                  <strong>Téléphone &amp; WhatsApp</strong>
+                  <a href={phoneHref}>{phoneDisplay}</a>
+                </div>
+              </li>
+              <li>
+                <Clock size={15} />
+                <div>
+                  <strong>Horaires</strong>
+                  <span>Lundi – Samedi · 09h30 à 20h30</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Subtle Architectural Monogram Watermark */}
+        <div className="maison-footer-watermark" aria-hidden="true">
+          AMPA · DAKAR
+        </div>
+
+        {/* Bottom Legal & Centered Majeli Connect Credit */}
+        <div className="maison-footer-bottom">
+          <span className="maison-footer-copy">
+            © {new Date().getFullYear()} AMPA Boutique · Dakar, Sénégal
+          </span>
+
+          <p className="maison-footer-credit">
+            made by{' '}
+            <a
+              href="https://majeliconnect.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Majeli connect
+            </a>
           </p>
-        </div>
 
-        <div className="footer-col">
-          <h3>Collections</h3>
-          <div className="footer-links">
-            <Link href="/collections/costumes?coupe=croises">Costumes Croisés « Le Diplomate »</Link>
-            <Link href="/collections/costumes?coupe=deux-trois-pieces">Costumes 2 &amp; 3 Pièces VIP</Link>
-            <Link href="/collections/costumes?coupe=smokings-gala">Smokings de Mariage &amp; Gala</Link>
-            <Link href="/collections/manteaux?coupe=safari-sahelien">Costumes Safari Sahéliens</Link>
-            <Link href="/collections/manteaux?coupe=manteaux-blazers">Manteaux Longs &amp; Cachemire</Link>
-            <Link href="/collections/manteaux?coupe=chemises-accessoires">Chemises &amp; Coffrets Cravates</Link>
+          <div className="maison-footer-meta-right">
+            <Link href="/admin" className="maison-footer-admin-link">
+              Espace Admin
+            </Link>
           </div>
-        </div>
-
-        <div className="footer-col">
-          <h3>Innovations &amp; Sur-Mesure</h3>
-          <div className="footer-links">
-            <Link href="/essayage-virtuel">Cabine d&apos;Essayage Virtuel Photo</Link>
-            <button type="button" onClick={() => setSizeModalOpen(true)} className="footer-link-btn">
-              Assistant de Taille Interactif
-            </button>
-            <Link href="/guide-des-tailles">Guide de Prise de Mesures &amp; Grille</Link>
-            <Link href="/contact#corporate">Corporate Dress Plan (Entreprises)</Link>
-            <Link href="/contact#cartes-cadeaux">Cartes Cadeaux Digitales AMPA</Link>
-            <Link href="/contact#suivi">Suivi de Commande en Ligne</Link>
-          </div>
-        </div>
-
-        <div className="footer-col">
-          <h3>Showroom &amp; Contact Direct</h3>
-          <div className="footer-contact-details">
-            <p>
-              <MapPin size={14} /> <strong>Showroom Dakar :</strong> Médina / Plateau, Dakar — Sénégal
-            </p>
-            <p>
-              <PhoneCall size={14} /> <strong>Horaires :</strong> Lun–Sam, 09h30 – 20h30
-            </p>
-          </div>
-          <a
-            className="footer-wa-cta"
-            href={getWhatsAppUrl('Bonjour AMPA Boutique Dakar, je souhaite être conseillé sur une tenue.')}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <WhatsAppIcon size={17} />
-            <span>Échanger sur WhatsApp</span>
-            <ArrowUpRight size={15} />
-          </a>
-        </div>
-      </div>
-
-      <div className="footer-bottom">
-        <span>© {new Date().getFullYear()} AMPA Boutique · Dakar, Sénégal</span>
-        <div className="footer-bottom-right">
-          <span>Super 200&apos;s &amp; Prêt-à-Porter de Luxe</span>
-          <Link href="/admin" className="footer-admin-link">
-            Espace Admin
-          </Link>
         </div>
       </div>
     </footer>
