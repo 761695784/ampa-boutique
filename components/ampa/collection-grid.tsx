@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Sparkles, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import type { Product } from '@/lib/products'
@@ -46,6 +46,18 @@ export function CollectionGrid({
   const [size, setSize] = useState(initialSize)
   const [cut, setCut] = useState(initialCut)
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured')
+
+  useEffect(() => {
+    setCut(initialCut)
+  }, [initialCut])
+
+  useEffect(() => {
+    setColor(initialColor)
+  }, [initialColor])
+
+  useEffect(() => {
+    setSize(initialSize)
+  }, [initialSize])
 
   const availableCuts = useMemo(() => {
     const tags = Array.from(new Set(activeProducts.map((p) => p.collectionTag).filter(Boolean)))

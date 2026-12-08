@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Sparkles,
   ArrowUpRight,
@@ -14,45 +14,94 @@ import {
   Gift,
   Star,
   Camera,
+  Play,
+  Pause,
 } from 'lucide-react'
 import type { Product } from '@/lib/products'
 import { formatPrice } from '@/lib/products'
 import { ProductCard } from './product-card'
 import { useStore } from './store-context'
 
-const HERO_LOOKS = [
+const HERO_SCENES = [
   {
-    id: '01',
-    tag: "COLLECTION SIGNATURE · SUPER 200'S",
-    title: 'Le Diplomate.\nL’autorité du croisé.',
+    id: 'diplomate',
+    sceneLabel: 'SCÈNE I · LE CROISÉ ICONIQUE',
+    name: 'Le Diplomate.',
+    italicLine: 'L’autorité du croisé.',
     subtitle:
-      'Confectionné en laine vierge Super 200’s, larges revers en pointe surpiqués et pantalon à pattes de serrage latérales.',
+      'Drap de laine vierge Super 200’s, larges revers en pointe surpiqués et pantalon à pattes de serrage latérales sans ceinture.',
     image: '/ampa-hero.png',
+    busteImage: '/ampa-buste-croise-indigo.jpg',
+    busteTitle: 'Exposition Buste · Bleu Indigo',
+    busteHref: '/produit/costume-croise-buste-bleu-indigo',
+    fabricSpec: "Super 200's · Coupe 6×2",
     price: 95000,
     href: '/produit/costume-croise-le-diplomate-olive',
-    stamp: 'COUPE CROISÉE 2×1 · SUPER 200’S',
+    panClass: 'kb-pan-1',
   },
   {
-    id: '02',
-    tag: 'MARIAGES, GALAS & GRANDES SOIRÉES',
-    title: 'Le Souverain.\nL’éclat du smoking.',
+    id: 'senateur',
+    sceneLabel: 'SCÈNE II · COUPE DROITE 8 NUANCES',
+    name: 'Le Sénateur.',
+    italicLine: 'La ligne droite souveraine.',
     subtitle:
-      'Revers châle en satin de soie véritable, laine turque haute densité et tombé magnétique pour vos cérémonies à Dakar.',
-    image: '/ampa-smoking.png',
-    price: 125000,
-    href: '/produit/smoking-gala-imperial-noir',
-    stamp: 'REVERS CHÂLE SATIN · ÉDITION GALA',
-  },
-  {
-    id: '03',
-    tag: 'ÉLÉGANCE SAHÉLIENNE & AFRO-CHIC',
-    title: 'Le Sahélien.\nL’allure Safari.',
-    subtitle:
-      'Veste à col chemise 4 poches structurées en Super 200’s infroissable et respirant, pensée pour le climat de Dakar.',
-    image: '/ampa-safari.png',
+      'Pour ceux qui privilégient la sobriété d’un boutonnage simple 2 boutons non croisé, décliné en huit nuances exécutives.',
+    image: '/ampa-look-croise-indigo.jpg',
+    busteImage: '/ampa-buste-droit-marine.jpg',
+    busteTitle: 'Coupe Droite · 8 Coloris',
+    busteHref: '/produit/costume-droit-le-senateur-bleu-marine',
+    fabricSpec: 'Coupe Droite · Pantalon Gurkha',
     price: 85000,
-    href: '/produit/costume-safari-sahelien-sable',
-    stamp: 'SAFARI SUPER 200’S · INFROISSABLE',
+    href: '/produit/costume-droit-le-senateur-bleu-marine',
+    panClass: 'kb-pan-2',
+  },
+  {
+    id: 'palais',
+    sceneLabel: 'SCÈNE III · MARIAGES & GRANDS SOIRS',
+    name: 'Le Palais.',
+    italicLine: 'L’éclat du soir à Dakar.',
+    subtitle:
+      'Veste dinner ivoire à revers châle gainé de satin de soie noir et pantalon onyx fuselé pour les mariés et galas.',
+    image: '/ampa-look-smoking-ivoire.jpg',
+    busteImage: '/ampa-smoking.png',
+    busteTitle: 'Smoking Noir Onyx Intégral',
+    busteHref: '/produit/smoking-gala-imperial-noir',
+    fabricSpec: 'Satin de Soie · Édition Marié',
+    price: 130000,
+    href: '/produit/smoking-gala-palais-ivoire-satin',
+    panClass: 'kb-pan-3',
+  },
+  {
+    id: 'gouverneur',
+    sceneLabel: 'SCÈNE IV · ALLURE SAHÉLIENNE',
+    name: 'Le Gouverneur.',
+    italicLine: 'L’esprit Safari moderne.',
+    subtitle:
+      'Tunique tailleur 5 boutons à col chemise structuré, portée sans cravate avec une élégance fraîche et infroissable.',
+    image: '/ampa-look-safari-emeraude.jpg',
+    busteImage: '/ampa-buste-safari-emeraude.jpg',
+    busteTitle: 'Vue Buste · Vert Forêt',
+    busteHref: '/produit/costume-safari-buste-vert-emeraude',
+    fabricSpec: 'Gabardine Respirante · 24h Dakar',
+    price: 85000,
+    href: '/produit/costume-safari-buste-vert-emeraude',
+    panClass: 'kb-pan-1',
+  },
+  {
+    id: 'dignitaire',
+    sceneLabel: 'SCÈNE V · HAUTE CÉRÉMONIE',
+    name: 'Le Dignitaire.',
+    italicLine: 'La noblesse du Col Mao.',
+    subtitle:
+      'Col officier rigide rehaussé de cinq boutons cerclés d’or et pochette coordonnée pour les réceptions d’apparat.',
+    image: '/ampa-buste-mao-noir-or.jpg',
+    busteImage: '/ampa-buste-croise-bordeaux.jpg',
+    busteTitle: 'L’Excellence · Bordeaux Cru',
+    busteHref: '/produit/costume-croise-bordeaux-imperial',
+    fabricSpec: 'Col Officier · Boutons Or',
+    price: 105000,
+    href: '/produit/costume-col-mao-souverain-noir-or',
+    panClass: 'kb-pan-2',
   },
 ]
 
@@ -87,13 +136,22 @@ const FAQ_ITEMS = [
 ]
 
 export function HomeShowcase({ products }: { products: Product[] }) {
-  const { allProducts } = useStore()
+  const { allProducts, setSizeModalOpen, sizeProfile } = useStore()
   const liveProducts = allProducts.length > 0 ? allProducts : products
   const [heroIdx, setHeroIdx] = useState(0)
+  const [reelPlaying, setReelPlaying] = useState(true)
   const [activeTab, setActiveTab] = useState('all')
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
-  const activeLook = HERO_LOOKS[heroIdx]
+  const activeScene = HERO_SCENES[heroIdx]
+
+  useEffect(() => {
+    if (!reelPlaying) return
+    const timer = window.setInterval(() => {
+      setHeroIdx((prev) => (prev + 1) % HERO_SCENES.length)
+    }, 5600)
+    return () => window.clearInterval(timer)
+  }, [reelPlaying, heroIdx])
 
   const filteredProducts = liveProducts.filter((p) => {
     if (activeTab === 'all') return true
@@ -107,55 +165,186 @@ export function HomeShowcase({ products }: { products: Product[] }) {
 
   return (
     <main>
-      {/* 1. Hero Editorial Split with Interactive Look Switcher */}
-      <section className="home-hero">
-        <div className="hero-copy">
-          <p className="eyebrow">{activeLook.tag}</p>
-          <h1 style={{ whiteSpace: 'pre-line' }}>{activeLook.title}</h1>
-          <p>{activeLook.subtitle}</p>
+      {/* 1. Immersive Cinematic Lookbook Reel Hero */}
+      <section className="hero-cinema">
+        {/* Ambient blurred atmospheric projection behind the stage */}
+        <div className="hero-ambient-backdrop" aria-hidden="true">
+          <Image
+            key={`amb-${activeScene.image}`}
+            src={activeScene.image}
+            alt=""
+            fill
+            sizes="100vw"
+          />
+        </div>
+        <div className="hero-architectural-grid" aria-hidden="true" />
 
-          <div className="hero-price-pill">
-            <span>Dès</span>
-            <strong>{formatPrice(activeLook.price)}</strong>
-            <small>· Livraison 24h Dakar</small>
-          </div>
+        <div className="hero-cinema-inner">
+          {/* Left: Editorial Couture Manifesto */}
+          <div className="hero-editorial-col">
+            <div className="hero-live-status-row">
+              <span className="hero-atelier-pill">
+                <i className="hero-pulse-dot" />
+                MAISON DE TAILLEUR · DAKAR
+              </span>
+              <span className="hero-scene-counter">{activeScene.sceneLabel}</span>
+            </div>
 
-          <div className="hero-cta-row">
-            <Link className="hero-primary-btn" href={activeLook.href}>
-              <span>Découvrir</span>
-              <ArrowUpRight size={15} />
-            </Link>
-            <Link className="hero-secondary-btn" href="/essayage-virtuel">
-              <Camera size={15} />
-              <span>Essayer</span>
-            </Link>
-          </div>
+            <h1 key={activeScene.id} className="hero-couture-title">
+              <span>{activeScene.name}</span>
+              <em>{activeScene.italicLine}</em>
+            </h1>
 
-          <div className="hero-look-switcher" role="tablist" aria-label="Choisir la silhouette à la une">
-            {HERO_LOOKS.map((look, i) => (
+            <p key={`sub-${activeScene.id}`} className="hero-couture-lead">
+              {activeScene.subtitle}
+            </p>
+
+            <div className="hero-specs-ribbon">
+              <div>
+                <small>CONFECTION</small>
+                <strong>{activeScene.fabricSpec}</strong>
+              </div>
+              <span className="hero-spec-divider" />
+              <div>
+                <small>TARIF BOUTIQUE</small>
+                <strong className="gold">{formatPrice(activeScene.price)}</strong>
+              </div>
+              <span className="hero-spec-divider" />
+              <div>
+                <small>ATELIER DAKAR</small>
+                <strong>Ourlet 30 min · 24h</strong>
+              </div>
+            </div>
+
+            <div className="hero-cta-row">
+              <Link className="hero-primary-btn" href={activeScene.href}>
+                <span>Explorer la pièce</span>
+                <ArrowUpRight size={16} />
+              </Link>
+              <Link className="hero-secondary-btn" href="/essayage-virtuel">
+                <Camera size={15} />
+                <span>Essayer sur moi</span>
+              </Link>
               <button
-                key={look.id}
                 type="button"
-                onClick={() => setHeroIdx(i)}
-                className={`hero-look-dot ${heroIdx === i ? 'active' : ''}`}
+                className="hero-tertiary-btn"
+                onClick={() => setSizeModalOpen(true)}
               >
-                <span>{look.id}</span>
-                <small>{look.title.split('.')[0]}</small>
+                <Sparkles size={14} />
+                <span>{sizeProfile ? `Taille ${sizeProfile.recommendedSize}` : 'Ma taille 30s'}</span>
               </button>
-            ))}
+            </div>
+          </div>
+
+          {/* Right: Animated Cinema Reel Frame + Floating Atelier Buste Inset */}
+          <div className="hero-stage-col">
+            <div className="hero-reel-frame">
+              {HERO_SCENES.map((scene, idx) => {
+                const isActive = idx === heroIdx
+                return (
+                  <div
+                    key={scene.id}
+                    className={`hero-reel-slide ${isActive ? 'is-active' : ''} ${reelPlaying ? scene.panClass : ''}`}
+                    aria-hidden={!isActive}
+                  >
+                    <Image
+                      src={scene.image}
+                      alt={`${scene.name} ${scene.italicLine}`}
+                      fill
+                      priority={idx === 0}
+                      sizes="(max-width: 900px) 100vw, 46vw"
+                    />
+                  </div>
+                )
+              })}
+
+              {/* Top-left Live Film Reel Indicator + Play/Pause Control */}
+              <div className="hero-reel-topbar">
+                <span className="hero-reel-badge">
+                  <i className={`reel-rec-dot ${reelPlaying ? 'playing' : ''}`} />
+                  FILM LOOKBOOK 2026
+                </span>
+                <button
+                  type="button"
+                  className="hero-reel-play-btn"
+                  onClick={() => setReelPlaying((p) => !p)}
+                  aria-label={reelPlaying ? 'Mettre le film en pause' : 'Relancer le film'}
+                  title={reelPlaying ? 'Pause' : 'Lecture'}
+                >
+                  {reelPlaying ? <Pause size={13} /> : <Play size={13} />}
+                </button>
+              </div>
+
+              {/* Rotating Sartorial Monogram Seal */}
+              <div className="hero-rotating-seal" aria-hidden="true">
+                <svg viewBox="0 0 120 120" className="seal-spin-svg">
+                  <defs>
+                    <path
+                      id="ampaSealPath"
+                      d="M 60, 60 m -44, 0 a 44,44 0 1,1 88,0 a 44,44 0 1,1 -88,0"
+                    />
+                  </defs>
+                  <text fill="#f0cf85" fontSize="8.6" fontWeight="700" letterSpacing="3.1">
+                    <textPath href="#ampaSealPath">
+                      MAISON AMPA · DAKAR · SUPER 200&apos;S ·
+                    </textPath>
+                  </text>
+                </svg>
+                <Scissors size={16} className="seal-center-icon" />
+              </div>
+            </div>
+
+            {/* Overlapping Floating Glassmorphic Buste Companion Card */}
+            <Link href={activeScene.busteHref} className="hero-floating-buste-card">
+              <div className="floating-buste-thumb">
+                <Image
+                  key={activeScene.busteImage}
+                  src={activeScene.busteImage}
+                  alt={activeScene.busteTitle}
+                  fill
+                  sizes="90px"
+                />
+              </div>
+              <div className="floating-buste-info">
+                <small>PIÈCE ASSOCIÉE</small>
+                <strong>{activeScene.busteTitle}</strong>
+                <span>
+                  Voir sur buste <ArrowUpRight size={12} />
+                </span>
+              </div>
+            </Link>
           </div>
         </div>
 
-        <div className="hero-image">
-          <Image
-            key={activeLook.image}
-            src={activeLook.image}
-            alt={activeLook.title}
-            fill
-            priority
-            sizes="(max-width: 800px) 100vw, 55vw"
-          />
-          <span className="hero-stamp">{activeLook.stamp}</span>
+        {/* Bottom 5-Scene Interactive Visual Filmstrip with Live Progress Bar */}
+        <div className="hero-filmstrip-dock" role="tablist" aria-label="Scènes du film lookbook">
+          {HERO_SCENES.map((scene, i) => {
+            const active = i === heroIdx
+            return (
+              <button
+                key={scene.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setHeroIdx(i)}
+                className={`filmstrip-item ${active ? 'active' : ''}`}
+              >
+                <div className="filmstrip-thumb">
+                  <Image src={scene.image} alt={scene.name} fill sizes="56px" />
+                </div>
+                <div className="filmstrip-meta">
+                  <strong>{scene.name.replace('.', '')}</strong>
+                  <span>{scene.fabricSpec.split('·')[0]}</span>
+                </div>
+                <div className="filmstrip-progress-track" aria-hidden="true">
+                  <span
+                    key={`${scene.id}-${active}-${reelPlaying}`}
+                    className={`filmstrip-progress-fill ${active && reelPlaying ? 'animating' : active ? 'paused-full' : ''}`}
+                  />
+                </div>
+              </button>
+            )
+          })}
         </div>
       </section>
 

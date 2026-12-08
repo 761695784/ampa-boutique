@@ -17,22 +17,30 @@ export default async function CostumesPage({
 }) {
   const [products, filters] = await Promise.all([getCollection('costumes'), searchParams])
 
+  const isSmokingsView = filters.coupe === 'smokings-gala'
+
   return (
     <Shell>
       <main className="category-page">
         <div className="breadcrumbs">
           <Link href="/">Accueil</Link>
           <span>/</span>
-          <span>Costumes &amp; Smokings</span>
+          <span>{isSmokingsView ? 'Smokings & Gala' : 'Costumes & Cérémonie'}</span>
         </div>
 
         <header className="category-title">
           <div>
-            <p className="eyebrow">LE VESTIAIRE SARTORIAL · SUPER 200&apos;S</p>
-            <h1>Costumes &amp; Cérémonie</h1>
+            <p className="eyebrow">
+              {isSmokingsView
+                ? 'MARIAGES, GALAS & SOIRÉES D’APPARAT'
+                : "LE VESTIAIRE SARTORIAL · SUPER 200'S"}
+            </p>
+            <h1>{isSmokingsView ? 'Smokings & Gala' : 'Costumes & Cérémonie'}</h1>
           </div>
           <p>
-            Du célèbre costume croisé 2×1 « Le Diplomate » aux ensembles 2 &amp; 3 pièces VIP et smokings de gala. Livrés avec réserve d&apos;ourlet et retouche express en 30 min à Dakar.
+            {isSmokingsView
+              ? 'Smokings à revers châle en satin de soie, vestes dinner ivoire et tenues de marié confectionnés pour vos grandes réceptions à Dakar, avec ourlet express en 30 min.'
+              : 'Du célèbre costume croisé « Le Diplomate » aux coupes droites « Le Sénateur », cols Mao et ensembles 2 & 3 pièces VIP. Livrés avec réserve d’ourlet et retouche express 30 min à Dakar.'}
           </p>
         </header>
 

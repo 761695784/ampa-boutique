@@ -2,8 +2,8 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import React, { useState } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+import React, { Suspense, useState } from 'react'
 import {
   Menu,
   X,
@@ -46,6 +46,125 @@ export function WhatsAppIcon({ size = 20 }: { size?: number }) {
   )
 }
 
+function DesktopAndMobileNav({
+  coupeParam,
+  pathname,
+  sizeLabel,
+  mobileOpen,
+  closeMobile,
+}: {
+  coupeParam: string | null
+  pathname: string
+  sizeLabel: string
+  mobileOpen: boolean
+  closeMobile: () => void
+}) {
+  const isSmokings = pathname === '/collections/costumes' && coupeParam === 'smokings-gala'
+  const isCostumes = pathname === '/collections/costumes' && coupeParam !== 'smokings-gala'
+
+  return (
+    <>
+      <nav className="desktop-nav" aria-label="Navigation principale">
+        <Link href="/" className={pathname === '/' ? 'nav-active' : ''}>
+          Accueil
+        </Link>
+        <Link href="/collections/costumes" className={isCostumes ? 'nav-active' : ''}>
+          Costumes
+        </Link>
+        <Link
+          href="/collections/costumes?coupe=smokings-gala"
+          className={isSmokings ? 'nav-active' : ''}
+        >
+          Smokings
+        </Link>
+        <Link
+          href="/collections/manteaux"
+          className={pathname === '/collections/manteaux' ? 'nav-active' : ''}
+        >
+          Safari &amp; Manteaux
+        </Link>
+        <Link
+          href="/essayage-virtuel"
+          className={`nav-with-icon ${pathname === '/essayage-virtuel' ? 'nav-active' : ''}`}
+        >
+          <Camera size={13} />
+          Essayage
+        </Link>
+        <Link
+          href="/guide-des-tailles"
+          className={`nav-highlight ${pathname === '/guide-des-tailles' ? 'nav-active' : ''}`}
+        >
+          <Sparkles size={13} />
+          {sizeLabel}
+        </Link>
+        <Link href="/contact" className={pathname === '/contact' ? 'nav-active' : ''}>
+          Contact
+        </Link>
+      </nav>
+
+      {mobileOpen && (
+        <nav className="mobile-nav" aria-label="Navigation mobile">
+          <Link
+            onClick={closeMobile}
+            href="/"
+            className={pathname === '/' ? 'mobile-nav-active' : ''}
+          >
+            Accueil <span>01</span>
+          </Link>
+          <Link
+            onClick={closeMobile}
+            href="/collections/costumes"
+            className={isCostumes ? 'mobile-nav-active' : ''}
+          >
+            Costumes <span>02</span>
+          </Link>
+          <Link
+            onClick={closeMobile}
+            href="/collections/costumes?coupe=smokings-gala"
+            className={isSmokings ? 'mobile-nav-active' : ''}
+          >
+            Smokings <span>03</span>
+          </Link>
+          <Link
+            onClick={closeMobile}
+            href="/collections/manteaux"
+            className={pathname === '/collections/manteaux' ? 'mobile-nav-active' : ''}
+          >
+            Safari &amp; Manteaux <span>04</span>
+          </Link>
+          <Link
+            onClick={closeMobile}
+            href="/essayage-virtuel"
+            className={pathname === '/essayage-virtuel' ? 'mobile-nav-active' : ''}
+          >
+            Essayage Virtuel <span>05</span>
+          </Link>
+          <Link
+            onClick={closeMobile}
+            href="/guide-des-tailles"
+            className={pathname === '/guide-des-tailles' ? 'mobile-nav-active' : ''}
+          >
+            {sizeLabel === 'Ma Taille' ? 'Guide des Tailles' : `Guide des Tailles (${sizeLabel})`}{' '}
+            <span>06</span>
+          </Link>
+          <Link
+            onClick={closeMobile}
+            href="/contact"
+            className={pathname === '/contact' ? 'mobile-nav-active' : ''}
+          >
+            Contact &amp; Cartes Cadeaux <span>07</span>
+          </Link>
+        </nav>
+      )}
+    </>
+  )
+}
+
+function SearchAwareNav(props: Omit<Parameters<typeof DesktopAndMobileNav>[0], 'coupeParam'>) {
+  const searchParams = useSearchParams()
+  return <DesktopAndMobileNav {...props} coupeParam={searchParams.get('coupe')} />
+}
+
 export function Header() {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
@@ -53,9 +172,10 @@ export function Header() {
     cartCount,
     setCartOpen,
     sizeProfile,
-    setSizeModalOpen,
     setSearchOpen,
   } = useStore()
+
+  const sizeLabel = sizeProfile ? `Taille ${sizeProfile.recommendedSize}` : 'Ma Taille'
 
   return (
     <header className="site-header">
@@ -72,41 +192,24 @@ export function Header() {
         <BrandLogo variant="header" href="/" />
       </div>
 
-      <nav className="desktop-nav" aria-label="Navigation principale">
-        <Link
-          href="/collections/costumes"
-          className={pathname === '/collections/costumes' ? 'nav-active' : ''}
-        >
-          Costumes
-        </Link>
-        <Link href="/collections/costumes?coupe=smokings-gala">Smokings</Link>
-        <Link
-          href="/collections/manteaux"
-          className={pathname === '/collections/manteaux' ? 'nav-active' : ''}
-        >
-          Safari &amp; Manteaux
-        </Link>
-        <Link
-          href="/essayage-virtuel"
-          className={`nav-highlight nav-tryon-pill ${pathname === '/essayage-virtuel' ? 'nav-active' : ''}`}
-        >
-          <Camera size={13} />
-          Essayage
-        </Link>
-        <Link
-          href="/guide-des-tailles"
-          className={`nav-highlight ${pathname === '/guide-des-tailles' ? 'nav-active' : ''}`}
-        >
-          <Sparkles size={13} />
-          {sizeProfile ? `Taille ${sizeProfile.recommendedSize}` : 'Ma Taille'}
-        </Link>
-        <Link
-          href="/contact"
-          className={pathname === '/contact' ? 'nav-active' : ''}
-        >
-          Contact
-        </Link>
-      </nav>
+      <Suspense
+        fallback={
+          <DesktopAndMobileNav
+            coupeParam={null}
+            pathname={pathname}
+            sizeLabel={sizeLabel}
+            mobileOpen={open}
+            closeMobile={() => setOpen(false)}
+          />
+        }
+      >
+        <SearchAwareNav
+          pathname={pathname}
+          sizeLabel={sizeLabel}
+          mobileOpen={open}
+          closeMobile={() => setOpen(false)}
+        />
+      </Suspense>
 
       <div className="header-actions">
         <button
@@ -130,29 +233,6 @@ export function Header() {
           <span className="cart-count-pill">{cartCount}</span>
         </button>
       </div>
-
-      {open && (
-        <nav className="mobile-nav" aria-label="Navigation mobile">
-          <Link onClick={() => setOpen(false)} href="/collections/costumes">
-            Costumes <span>01</span>
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/collections/costumes?coupe=smokings-gala">
-            Smokings <span>02</span>
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/collections/manteaux">
-            Safari &amp; Manteaux <span>03</span>
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/essayage-virtuel">
-            Essayage Virtuel <span>04</span>
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/guide-des-tailles">
-            {sizeProfile ? `Guide des Tailles (T.${sizeProfile.recommendedSize})` : 'Guide des Tailles'} <span>05</span>
-          </Link>
-          <Link onClick={() => setOpen(false)} href="/contact">
-            Contact &amp; Cartes Cadeaux <span>06</span>
-          </Link>
-        </nav>
-      )}
     </header>
   )
 }
